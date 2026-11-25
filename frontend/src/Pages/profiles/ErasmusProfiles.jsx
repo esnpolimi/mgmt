@@ -186,8 +186,8 @@ export default function ErasmusProfiles() {
     return (
         <Box>
             <Sidebar/>
-            <Box sx={{mx: '5%'}}>
-                <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
+            <Box sx={{mx: {xs: 2, sm: '5%'}}}>
+                <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
                     <SnowboardingIcon sx={{marginRight: '10px'}}/>
                     <Typography variant="h4">Profili Erasmus</Typography>
                     <Box sx={{flexGrow: 1}}/>

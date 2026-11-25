@@ -150,6 +150,7 @@ export default function ReimburseRequestModal({open, onClose, requestData, onRei
                 </Grid>
                 <Button onClick={handleSubmit}
                         variant="contained"
+                        fullWidth
                         disabled={loading || deleting}
                         sx={{mt: 2, bgcolor: "#1976d2", "&:hover": {bgcolor: "#1565c0"}}}>
                     {loading ? (<CircularProgress size={24} color="inherit"/>) : (
@@ -160,6 +161,7 @@ export default function ReimburseRequestModal({open, onClose, requestData, onRei
                     <Button
                         variant="outlined"
                         color="error"
+                        fullWidth
                         disabled={deleting || loading}
                         sx={{mt: 1}}
                         onClick={() => setConfirmDialog({

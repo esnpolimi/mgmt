@@ -255,8 +255,9 @@ export default function EditAnswersModal({open, onClose, event, subscription}) {
             <Box
                 sx={{
                     ...style,
+                    width: {xs: '95%', sm: '90%', md: '85%'},
                     maxWidth: 1200,
-                    minWidth: {xs: '0', md: 1000},
+                    minWidth: 0,
                     maxHeight: '90vh',
                     overflowY: 'auto',
                     p: {xs: 2, sm: 3}

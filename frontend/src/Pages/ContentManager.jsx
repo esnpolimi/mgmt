@@ -221,8 +221,8 @@ export default function ContentManager() {
     return (
         <Box sx={{minHeight: "100vh", background: "#f9f9fb", pb: 4}}>
             <Sidebar/>
-            <Box sx={{pt: 3, px: 3, maxWidth: 1400, mx: "auto"}}>
-                <Paper elevation={3} sx={{p: 3, mb: 3}}>
+            <Box sx={{pt: 3, px: {xs: 1.5, sm: 3}, maxWidth: 1400, mx: "auto"}}>
+                <Paper elevation={3} sx={{p: {xs: 2, sm: 3}, mb: 3}}>
                     <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2}}>
                         <Typography variant="h4" sx={{fontWeight: 700}}>
                             Gestione Contenuti Home Page
@@ -235,7 +235,7 @@ export default function ContentManager() {
                     {sections.map((section) => (
                         <Accordion key={section.id} defaultExpanded sx={{mb: 2}}>
                             <AccordionSummary expandIcon={<ExpandMoreIcon/>}>
-                                <Box sx={{display: "flex", alignItems: "center", width: "100%", gap: 2}}>
+                                <Box sx={{display: "flex", alignItems: "center", flexWrap: "wrap", width: "100%", gap: 2}}>
                                     <Typography variant="h6" sx={{flex: 1}}>
                                         {section.title_display}
                                     </Typography>
@@ -254,7 +254,7 @@ export default function ContentManager() {
                                     Aggiungi Link
                                 </Button>
 
-                                <TableContainer>
+                                <TableContainer sx={{overflowX: 'auto'}}>
                                     <Table size="small">
                                         <TableHead>
                                             <TableRow>
@@ -287,30 +287,32 @@ export default function ContentManager() {
                                                         }}/>
                                                     </TableCell>
                                                     <TableCell align="right">
-                                                        <IconButton
-                                                            size="small"
-                                                            onClick={() => handleMoveLink(section.id, link.id, 'up')}
-                                                            disabled={index === 0}>
-                                                            <ArrowUpwardIcon/>
-                                                        </IconButton>
-                                                        <IconButton
-                                                            size="small"
-                                                            onClick={() => handleMoveLink(section.id, link.id, 'down')}
-                                                            disabled={index === section.links.length - 1}>
-                                                            <ArrowDownwardIcon/>
-                                                        </IconButton>
-                                                        <IconButton
-                                                            size="small"
-                                                            color="primary"
-                                                            onClick={() => openLinkDialog(section.id, link)}>
-                                                            <EditIcon/>
-                                                        </IconButton>
-                                                        <IconButton
-                                                            size="small"
-                                                            color="error"
-                                                            onClick={() => handleLinkDelete(link.id)}>
-                                                            <DeleteIcon/>
-                                                        </IconButton>
+                                                        <Box sx={{display: 'flex', justifyContent: 'flex-end', flexWrap: 'nowrap'}}>
+                                                            <IconButton
+                                                                size="small"
+                                                                onClick={() => handleMoveLink(section.id, link.id, 'up')}
+                                                                disabled={index === 0}>
+                                                                <ArrowUpwardIcon/>
+                                                            </IconButton>
+                                                            <IconButton
+                                                                size="small"
+                                                                onClick={() => handleMoveLink(section.id, link.id, 'down')}
+                                                                disabled={index === section.links.length - 1}>
+                                                                <ArrowDownwardIcon/>
+                                                            </IconButton>
+                                                            <IconButton
+                                                                size="small"
+                                                                color="primary"
+                                                                onClick={() => openLinkDialog(section.id, link)}>
+                                                                <EditIcon/>
+                                                            </IconButton>
+                                                            <IconButton
+                                                                size="small"
+                                                                color="error"
+                                                                onClick={() => handleLinkDelete(link.id)}>
+                                                                <DeleteIcon/>
+                                                            </IconButton>
+                                                        </Box>
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
@@ -323,7 +325,7 @@ export default function ContentManager() {
                 </Paper>
 
                 {/* ── WhatsApp Group Link ── */}
-                <Paper elevation={3} sx={{ p: 3, mb: 3 }}>
+                <Paper elevation={3} sx={{ p: {xs: 2, sm: 3}, mb: 3 }}>
                     <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
                         Link Gruppo WhatsApp
                     </Typography>
@@ -340,7 +342,7 @@ export default function ContentManager() {
                             onChange={(e) => setWaLinkInput(e.target.value)}
                             placeholder="https://chat.whatsapp.com/..."
                             helperText={waLink ? `Link attuale: ${waLink}` : 'Nessun link configurato'}
-                            sx={{ flex: 1, minWidth: 280 }}
+                            sx={{ flex: 1, minWidth: {xs: 0, sm: 280}, width: {xs: '100%', sm: 'auto'} }}
                         />
                         <Button
                             variant="contained"

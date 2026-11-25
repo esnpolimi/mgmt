@@ -152,45 +152,50 @@ export default function TransactionAdd({open, onClose, account, eventId = null, 
                             </FormControl>
                         )}
                     </Grid>
-                    <FormControl fullWidth>
-                        <InputLabel>Tipo</InputLabel>
-                        <Select
-                            variant="outlined"
-                            value={formData.type}
-                            label="Tipo"
-                            onChange={(e) => setFormData({...formData, type: e.target.value})}>
-                            <MenuItem value="deposit">Deposito</MenuItem>
-                            <MenuItem value="withdrawal">Prelievo</MenuItem>
-                        </Select>
-                    </FormControl>
-                    <TextField
-                        margin="dense"
-                        label="Importo in € (decimali con punto)"
-                        type="number"
-                        fullWidth
-                        required
-                        value={formData.amount}
-                        slotProps={{htmlInput: {min: "0.01", step: "0.01"}}}
-                        onChange={(e) => setFormData({...formData, amount: e.target.value})}/>
-                    <TextField
-                        margin="dense"
-                        label="Descrizione"
-                        type="text"
-                        fullWidth
-                        required
-                        value={formData.description}
-                        onChange={(e) => setFormData({...formData, description: e.target.value})}/>
-                    <TextField
-                        margin="dense"
-                        label="Data e Ora (opzionale)"
-                        type="datetime-local"
-                        fullWidth
-                        value={formData.created_at}
-                        onChange={(e) => setFormData({...formData, created_at: e.target.value})}
-                        slotProps={{
-                            inputLabel: {shrink: true}
-                        }}
-                    />
+                    <Grid size={{xs: 12}}>
+                        <FormControl fullWidth>
+                            <InputLabel>Tipo</InputLabel>
+                            <Select
+                                variant="outlined"
+                                value={formData.type}
+                                label="Tipo"
+                                onChange={(e) => setFormData({...formData, type: e.target.value})}>
+                                <MenuItem value="deposit">Deposito</MenuItem>
+                                <MenuItem value="withdrawal">Prelievo</MenuItem>
+                            </Select>
+                        </FormControl>
+                    </Grid>
+                    <Grid size={{xs: 12}}>
+                        <TextField
+                            label="Importo in € (decimali con punto)"
+                            type="number"
+                            fullWidth
+                            required
+                            value={formData.amount}
+                            slotProps={{htmlInput: {min: "0.01", step: "0.01"}}}
+                            onChange={(e) => setFormData({...formData, amount: e.target.value})}/>
+                    </Grid>
+                    <Grid size={{xs: 12}}>
+                        <TextField
+                            label="Descrizione"
+                            type="text"
+                            fullWidth
+                            required
+                            value={formData.description}
+                            onChange={(e) => setFormData({...formData, description: e.target.value})}/>
+                    </Grid>
+                    <Grid size={{xs: 12}}>
+                        <TextField
+                            label="Data e Ora (opzionale)"
+                            type="datetime-local"
+                            fullWidth
+                            value={formData.created_at}
+                            onChange={(e) => setFormData({...formData, created_at: e.target.value})}
+                            slotProps={{
+                                inputLabel: {shrink: true}
+                            }}
+                        />
+                    </Grid>
                     {!eventId && (
                         <>
                             <Grid size={{xs: 12}}>

@@ -56,8 +56,8 @@ export default function TreasuryDashboard() {
     return (
         <Box>
             <Sidebar/>
-            <Box sx={{mx: '5%', mt: 0}}>
-                <Typography variant="h4" sx={{mb: 3}}>
+            <Box sx={{mx: {xs: 2, sm: '5%'}, mt: 0}}>
+                <Typography variant="h4" sx={{mb: 3, display: 'flex', alignItems: 'center'}}>
                     <AccountBalanceIcon sx={{mr: 2}}/>
                     Dashboard Tesoreria
                 </Typography>
@@ -81,7 +81,7 @@ export default function TreasuryDashboard() {
                 </Box>
                 <Grid container spacing={3}>
                     <Grid size={{xs: 12, md: 4}}>
-                        <Paper elevation={3} sx={{p: 2}}>
+                        <Paper elevation={3} sx={{p: {xs: 1.5, sm: 2}}}>
                             <AccountsDash/>
                             <Box sx={{display: 'flex', justifyContent: 'flex-end', mt: 2}}>
                                 <Button
@@ -94,7 +94,7 @@ export default function TreasuryDashboard() {
                         </Paper>
                     </Grid>
                     <Grid size={{xs: 12, md: 8}} sx={{mb: 5}}>
-                        <Paper elevation={3} sx={{p: 2, mb: 3}}>
+                        <Paper elevation={3} sx={{p: {xs: 1.5, sm: 2}, mb: 3}}>
                             <ReceiptsDash limit={3}/>
                             <Box sx={{display: 'flex', justifyContent: 'flex-end', mt: 2}}>
                                 <Button
@@ -105,10 +105,10 @@ export default function TreasuryDashboard() {
                                 </Button>
                             </Box>
                         </Paper>
-                        <Paper elevation={3} sx={{p: 2, mb: 3}}>
+                        <Paper elevation={3} sx={{p: {xs: 1.5, sm: 2}, mb: 3}}>
                             <EventsDash pageSize={3}/>
                         </Paper>
-                        <Paper elevation={3} sx={{p: 2}}>
+                        <Paper elevation={3} sx={{p: {xs: 1.5, sm: 2}}}>
                             <ReimbursementRequestsDash limit={3}/>
                             <Box sx={{display: 'flex', justifyContent: 'flex-end', mt: 2}}>
                                 <Button

@@ -143,6 +143,7 @@ export default function Event() {
                     color={color}
                     variant="outlined"
                     size="medium"
+                    sx={{maxWidth: '100%', height: 'auto', '& .MuiChip-label': {whiteSpace: 'normal', py: 0.5}}}
                 />
             ),
             isActive
@@ -314,25 +315,24 @@ export default function Event() {
                     subscription={editAnswersSubscription}
                 />
             )}
-            <Box sx={{mx: '5%'}}>
+            <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
                 {isLoading ? <Loader/> : (<>
-                        <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
+                        <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}, gap: 1}}>
                             <IconButton onClick={() => {
                                 navigate('/events/');
-                            }} sx={{mr: 2}}><ArrowBackIcon/></IconButton>
-                            <FestivalIcon sx={{mr: 2}}/>
-                            <Typography variant="h4">Evento - {data.name}</Typography>
-                            <Box sx={{flexGrow: 1}}/>
+                            }} sx={{mr: {xs: 0, sm: 1}}}><ArrowBackIcon/></IconButton>
+                            <FestivalIcon sx={{mr: {xs: 0.5, sm: 1}, flexShrink: 0}}/>
+                            <Typography variant="h4" sx={{wordBreak: 'break-word', flex: 1, minWidth: 0}}>Evento - {data.name}</Typography>
                             <IconButton onClick={refreshEventData}
                                         title="Aggiorna"
                                         disabled={isLoading}>
                                 <RefreshIcon/>
                             </IconButton>
                         </Box>
-                        <Card elevation={3} sx={{mt: 5, mb: 4, borderRadius: 2, overflow: 'hidden'}}>
+                        <Card elevation={3} sx={{mt: {xs: 2, sm: 5}, mb: 4, borderRadius: 2, overflow: 'hidden'}}>
                             <CardContent>
                                 <Grid container spacing={3}>
-                                    <Grid size={{xs: 12, md: 3}}>
+                                    <Grid size={{xs: 12, sm: 6, md: 3}}>
                                         <Box sx={{display: 'flex', alignItems: 'center'}}>
                                             <CalendarTodayIcon sx={{color: 'primary.main', mr: 1}}/>
                                             <Typography variant="h6" component="div">Data</Typography>
@@ -341,7 +341,7 @@ export default function Event() {
                                             {data.date ? dayjs(data.date).format('DD/MM/YYYY') : 'Data non specificata'}
                                         </Typography>
                                     </Grid>
-                                    <Grid size={{xs: 12, md: 3}}>
+                                    <Grid size={{xs: 12, sm: 6, md: 3}}>
                                         <Box sx={{display: 'flex', alignItems: 'center'}}>
                                             <EuroIcon sx={{color: 'primary.main', mr: 1}}/>
                                             <Typography variant="h6" component="div">Costo</Typography>
@@ -350,7 +350,7 @@ export default function Event() {
                                             {hasQuota ? `€ ${data.cost}` : 'Evento gratuito'}
                                         </Typography>
                                     </Grid>
-                                    <Grid size={{xs: 12, md: 3}}>
+                                    <Grid size={{xs: 12, sm: 6, md: 3}}>
                                         <Box sx={{display: 'flex', alignItems: 'center'}}>
                                             <AddCardIcon sx={{color: 'primary.main', mr: 1}}/>
                                             <Typography variant="h6" component="div">Cauzione</Typography>
@@ -359,7 +359,7 @@ export default function Event() {
                                             {hasDeposit ? `€ ${data.deposit}` : 'Nessuna cauzione'}
                                         </Typography>
                                     </Grid>
-                                    <Grid size={{xs: 12, md: 3}}>
+                                    <Grid size={{xs: 12, sm: 6, md: 3}}>
                                         <Box sx={{display: 'flex', alignItems: 'center'}}>
                                             <AdjustIcon sx={{color: 'primary.main', mr: 1}}/>
                                             <Typography variant="h6" component="div">Periodo Iscrizioni</Typography>
@@ -368,8 +368,8 @@ export default function Event() {
                                             {handleSubscriptionStatus().chip}
                                         </Box>
                                     </Grid>
-                                    <Grid size={{xs: 12, md: 3}}>
-                                        <Box sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap'}}>
+                                    <Grid size={{xs: 12}}>
+                                        <Box sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1}}>
                                             <Chip
                                                 label={data.is_a_bando ? "Evento a Bando" : "Evento non a Bando"}
                                                 color={data.is_a_bando ? "success" : "error"}

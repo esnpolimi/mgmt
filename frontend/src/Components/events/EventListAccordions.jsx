@@ -727,15 +727,15 @@ export default memo(function EventListAccordions({
 
             // Add a caption and toggles for form/aspect columns
             const formAspectCaption = (
-                <Box sx={{mb: 1, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap'}}>
-                    <Box sx={{display: 'flex', alignItems: 'center', gap: 0.5}}>
+                <Box sx={{mb: 1, display: 'flex', alignItems: 'center', gap: {xs: 1, sm: 2}, flexWrap: 'wrap'}}>
+                    <Box sx={{display: 'flex', alignItems: 'center', gap: 0.5, width: {xs: '100%', sm: 'auto'}}}>
                         <TextField
                             select
                             size="small"
                             label="Ordina per"
                             value={listSort.criterion}
                             onChange={e => updateListSort(list.id, {criterion: e.target.value})}
-                            sx={{minWidth: 200}}
+                            sx={{minWidth: {xs: 0, sm: 200}, flex: 1}}
                         >
                             {sortCriteria.map(c => (
                                 <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>
@@ -956,8 +956,8 @@ export default memo(function EventListAccordions({
                     const subscription_count = config.subscription_count;
                     const {isActive} = handleSubscriptionStatus();
                     return (
-                        <Box sx={{display: 'flex', gap: 1, p: 2, alignItems: 'center'}}>
-                            <Box sx={{display: 'flex', gap: 1, flexGrow: 1}}>
+                        <Box sx={{display: 'flex', gap: 1, p: {xs: 1, sm: 2}, alignItems: 'center', width: '100%'}}>
+                            <Box sx={{display: 'flex', gap: 1, flexGrow: 1, flexWrap: 'wrap'}}>
                                 {selectedCount === 0 && (<>
                                         <Button
                                             variant="contained"
@@ -1019,7 +1019,6 @@ export default memo(function EventListAccordions({
                                                 e.stopPropagation();
                                                 onOpenReimburseDeposits(null, config.listId);
                                             }}
-                                            sx={{ml: 1}}
                                     >
                                         Rimborsa Cauzioni
                                     </Button>
@@ -1031,7 +1030,6 @@ export default memo(function EventListAccordions({
                                                 e.stopPropagation();
                                                 onOpenPrintableLibetatorie(config.listId);
                                             }}
-                                            sx={{ml: 1}}
                                     >
                                         Stampa Liberatorie
                                     </Button>
@@ -1068,15 +1066,15 @@ export default memo(function EventListAccordions({
         return (
             <Box key={listId} sx={{mt: 2, border: '1px solid #ccc', borderRadius: 2, overflow: 'hidden'}}>
                 <Box onClick={() => toggleCollapse(listId)}
-                     sx={{display: 'flex', alignItems: 'center', cursor: 'pointer', padding: 1, backgroundColor: '#f5f5f5'}}>
-                    <BallotIcon sx={{color: 'primary.main', mr: 2}}/>
-                    <Typography variant="h6" component="div" sx={{flexGrow: 1, display: 'flex', alignItems: 'center'}}>
+                     sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, cursor: 'pointer', padding: {xs: 1, sm: 1.5}, backgroundColor: '#f5f5f5'}}>
+                    <BallotIcon sx={{color: 'primary.main', mr: {xs: 0.5, sm: 1}}}/>
+                    <Typography variant="h6" component="div" sx={{flexGrow: 1, minWidth: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5}}>
                         {listName}
                         {listLabel}
                     </Typography>
-                    <Box sx={{width: '200px', mr: 2}}>
+                    <Box sx={{width: {xs: '100%', sm: '200px'}, order: {xs: 3, sm: 0}, mr: {xs: 0, sm: 2}}}>
                         {isInfinite ? (
-                            <Box sx={{display: 'flex', justifyContent: 'flex-end'}}>
+                            <Box sx={{display: 'flex', justifyContent: {xs: 'flex-start', sm: 'flex-end'}}}>
                                 <Typography variant="body2">{subscription_count} /♾️</Typography>
                             </Box>
                         ) : (
@@ -1101,7 +1099,7 @@ export default memo(function EventListAccordions({
                     </IconButton>
                 </Box>
                 <Collapse in={expandedAccordion.includes(listId)} timeout="auto" unmountOnExit>
-                    <Box sx={{p: 2}}>
+                    <Box sx={{p: {xs: 1, sm: 2}}}>
                         {formAspectCaption}
                         <MaterialReactTable table={list}/>
                     </Box>

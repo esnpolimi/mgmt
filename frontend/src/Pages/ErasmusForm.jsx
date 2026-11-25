@@ -364,7 +364,9 @@ export default function ErasmusForm() {
                  flexDirection="column"
                  alignItems="center"
                  justifyContent="center"
-                 height="100vh"
+                 minHeight="100vh"
+                 px={{xs: 2, sm: 4}}
+                 py={4}
                  bgcolor="#fff">
                 <CheckCircleOutlineIcon style={{fontSize: 100, color: green[500]}}/>
                 <Typography variant="h4" align="center" gutterBottom>
@@ -381,20 +383,22 @@ export default function ErasmusForm() {
     }
 
     return (
-        <Box component="form" noValidate sx={{maxWidth: 800, margin: 'auto', mt: 5, mb: 5, px: 4}}
+        <Box component="form" noValidate sx={{maxWidth: 800, margin: 'auto', mt: {xs: 3, sm: 5}, mb: 5, px: {xs: 2, sm: 4}}}
              onSubmit={handleSubmit}>
             <img
                 src={logo}
                 alt='ESN Polimi Logo'
                 style={{
                     height: '20vh',
+                    maxWidth: '100%',
+                    objectFit: 'contain',
                     marginBottom: "4px",
                     display: 'block',
                     marginLeft: 'auto',
                     marginRight: 'auto'
                 }}
             />
-            <Typography variant="h4" align="center" gutterBottom mb={5}>ESN Polimi Registration - International
+            <Typography variant="h4" align="center" gutterBottom mb={{xs: 3, sm: 5}}>ESN Polimi Registration - International
                 Student</Typography>
 
             {statusMessage && (<StatusBanner message={statusMessage.message} state={statusMessage.state}/>)}
@@ -441,6 +445,7 @@ export default function ErasmusForm() {
                             maxDate={dayjs()}
                             slotProps={{
                                 textField: {
+                                    fullWidth: true,
                                     variant: 'outlined',
                                     error: formErrors.birthdate[0],
                                     helperText: formErrors.birthdate[1]
@@ -650,6 +655,7 @@ export default function ErasmusForm() {
                             onChange={(date) => handleDateChange('document_expiration', date)}
                             slotProps={{
                                 textField: {
+                                    fullWidth: true,
                                     variant: 'outlined',
                                     error: formErrors.document_expiration[0],
                                     helperText: formErrors.document_expiration[1]
@@ -704,12 +710,14 @@ export default function ErasmusForm() {
                             aria-label="starting semester"
                             sx={{
                                 display: 'flex',
+                                flexWrap: 'wrap',
                                 justifyContent: 'center',
                                 width: '100%',
                                 '& .MuiToggleButton-root': {
-                                    px: 2,
+                                    flex: {xs: '1 1 auto', sm: 'initial'},
+                                    px: {xs: 1, sm: 2},
                                     py: 0.6,
-                                    fontSize: '0.8rem'
+                                    fontSize: {xs: '0.75rem', sm: '0.8rem'}
                                 }
                             }}>
                             <ToggleButton value="autumn">Autumn (Sep-Jan)</ToggleButton>

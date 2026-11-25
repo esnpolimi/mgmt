@@ -484,7 +484,7 @@ export default function SubscriptionModal({
                     width: '100%',
                     maxHeight: '90vh',
                     overflowY: 'auto',
-                    paddingRight: 2
+                    paddingRight: {xs: 0.5, sm: 2}
                 }}>
                     {isLoading ? <Loader/> : (<>
                         <Box sx={{display: 'flex', justifyContent: 'flex-end', mb: -2}}>
@@ -637,7 +637,7 @@ export default function SubscriptionModal({
                                             const priceLabel = toAmount(svc.price).toFixed(2);
                                             return (
                                                 <Box key={key} sx={{mb: 1.5}}>
-                                                    <Box sx={{display: 'flex', alignItems: 'center', gap: 1, mb: 0.5}}>
+                                                    <Box sx={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 0.5}}>
                                                         <FormControlLabel
                                                             control={
                                                                 <Checkbox
@@ -686,6 +686,8 @@ export default function SubscriptionModal({
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
+                                            flexWrap: 'wrap',
+                                            gap: 1,
                                             bgcolor: data.status_quota === 'paid' ? '#e3f2fd' : 'inherit',
                                             transition: 'background-color 0.8s',
                                             mb: 0
@@ -723,6 +725,8 @@ export default function SubscriptionModal({
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
+                                            flexWrap: 'wrap',
+                                            gap: 1,
                                             bgcolor: data.status_cauzione === 'paid' ? '#e3f2fd' : 'inherit',
                                             transition: 'background-color 0.8s',
                                             mb: 0
@@ -760,6 +764,8 @@ export default function SubscriptionModal({
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
+                                            flexWrap: 'wrap',
+                                            gap: 1,
                                             bgcolor: data.status_services === 'paid' ? '#e3f2fd' : 'inherit',
                                             transition: 'background-color 0.8s',
                                             mb: 0

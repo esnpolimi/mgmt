@@ -187,15 +187,19 @@ export default function Home() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    p: 2,
                     zIndex: 1300,
                     background: "rgba(240,245,255,0.75)",
                 }}>
                     <Paper elevation={6} sx={{
-                        p: 3,
+                        p: {xs: 2.5, sm: 3},
                         borderRadius: 3,
                         background: "#e3f2fd",
                         boxShadow: "0 2px 8px rgba(60,80,120,0.12)",
+                        width: "100%",
                         maxWidth: 600,
+                        maxHeight: "90vh",
+                        overflowY: "auto",
                         textAlign: "center",
                         position: "relative"
                     }}>
@@ -219,7 +223,9 @@ export default function Home() {
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                mt: -2,
+                textAlign: "center",
+                px: 2,
+                mt: {xs: 0, sm: -2},
                 mb: 2,
             }}>
                 <img src={logo}
@@ -227,6 +233,7 @@ export default function Home() {
                      style={{
                          height: "15vh",
                          width: "auto",
+                         maxWidth: "100%",
                          objectFit: "contain",
                          borderRadius: "8px",
                      }}
@@ -234,12 +241,12 @@ export default function Home() {
                 <Typography variant="h4" sx={{fontWeight: 700, color: "#2d3a4b", mt: 1}}>
                     Sistema di Gestione
                 </Typography>
-                <Typography variant="h5" sx={{fontWeight: 500, color: "#2d3a4b", mt: 1, mb: 2}}>
+                <Typography variant="h5" sx={{fontWeight: 500, color: "#2d3a4b", mt: 1, mb: 2, wordBreak: "break-word"}}>
                     {user ? user.profile.name + ' ' + user.profile.surname + ' - ' + displayGroupName : ''}
                 </Typography>
             </Box>
             {/* Main Content */}
-            <Box sx={{...style}}>
+            <Box sx={{...style, px: {xs: 2, sm: 3}}}>
 
                 <Box sx={{
                     width: "100%",
@@ -248,7 +255,8 @@ export default function Home() {
                     display: "grid",
                     gridTemplateColumns: {
                         xs: "1fr",
-                        sm: "1fr 1fr 1fr"
+                        sm: "1fr 1fr",
+                        md: "1fr 1fr 1fr"
                     },
                     gap: 2,
                     justifyContent: "center",
@@ -264,7 +272,8 @@ export default function Home() {
                                    display: "flex",
                                    flexDirection: "column",
                                    alignItems: "flex-start",
-                                   minWidth: 220,
+                                   minWidth: 0,
+                                   width: "100%",
                                }}>
                             <Typography variant="subtitle1" sx={{fontWeight: 700, color: "#2d3a4b", mb: 1}}>
                                 {section.title_display}
@@ -278,12 +287,15 @@ export default function Home() {
                                         color: link.color || "#1976d2",
                                         fontWeight: 600,
                                         fontSize: "1rem",
+                                        overflowWrap: "anywhere",
+                                        wordBreak: "break-word",
                                     };
                                     return (
                                         <Box key={key}
                                              sx={{
                                                  mb: 0.5,
                                                  pl: 2,
+                                                 pr: 1,
                                                  borderLeft: `5px solid ${link.color || "#1976d2"}`,
                                                  background: "#f7fafd",
                                                  borderRadius: 1,
@@ -299,6 +311,7 @@ export default function Home() {
                                                         border: "none",
                                                         cursor: "pointer",
                                                         padding: 0,
+                                                        textAlign: "left",
                                                     }}
                                                 >
                                                     {link.name}
@@ -334,7 +347,8 @@ export default function Home() {
                             display: "flex",
                             flexDirection: "column",
                             alignItems: "flex-start",
-                            minWidth: 220,
+                            minWidth: 0,
+                            width: "100%",
                         }}>
                         <Typography variant="subtitle1" sx={{fontWeight: 700, color: "#2d3a4b", mb: 1}}>
                             ISTRUZIONI RESPONSABILI UFFICIO
@@ -398,7 +412,7 @@ export default function Home() {
             {/* Casse Section at the bottom (Full Width) */}
             <Box ref={casseRef}
                  sx={{
-                     mx: 3,
+                     mx: {xs: 2, sm: 3},
                      mt: 2,
                      mb: 2,
                      display: "flex",
@@ -460,15 +474,15 @@ export default function Home() {
                                 <Card
                                     key={account.id}
                                     sx={{
-                                        flex: "1 1 300px",
-                                        minWidth: 200,
-                                        maxWidth: 300,
+                                        flex: {xs: "1 1 100%", sm: "1 1 280px"},
+                                        minWidth: 0,
+                                        maxWidth: {xs: "100%", sm: 300},
                                         display: "flex",
                                         alignItems: "stretch",
                                         justifyContent: "space-between",
                                         boxShadow: 4,
                                         borderRadius: 2,
-                                        m: 1,
+                                        m: {xs: 0.5, sm: 1},
                                         p: 0.5
                                     }}>
                                     <CardContent

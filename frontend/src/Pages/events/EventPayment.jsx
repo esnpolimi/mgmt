@@ -205,7 +205,7 @@ export default function EventPayment() {
     }, [status, checkoutId, subscriptionId, assignedList, id, navigate, accessToken]);
 
     return (
-        <Container maxWidth="sm" sx={{mt: 8}}>
+        <Container maxWidth="sm" sx={{mt: {xs: 4, sm: 8}, mb: 4}}>
             <Typography variant="h4" align="center" gutterBottom>
                 {IS_DEVELOPMENT ? 'Ambiente di testing - Sandbox' : 'Event Payment'}
             </Typography>

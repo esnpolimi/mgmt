@@ -44,7 +44,7 @@ export default function Wishlist() {
         });
     };
 
-    if (submitted) return <Box sx={{maxWidth: 700, mx: 'auto', mt: 8, px: 3}}>
+    if (submitted) return <Box sx={{maxWidth: 700, mx: 'auto', mt: {xs: 4, sm: 8}, px: {xs: 2, sm: 3}}}>
         <Paper elevation={3} sx={{p: {xs: 3, sm: 6}, textAlign: 'center', borderRadius: 3}}>
             <Typography variant="h3" color="primary" gutterBottom>Thank you!</Typography>
             <Typography variant="h6" sx={{mb: 2}}>Your idea has been sent to the association&apos;s coordinators.</Typography>
@@ -58,7 +58,7 @@ export default function Wishlist() {
         </Paper>
     </Box>;
 
-    return <Box component="main" sx={{maxWidth: 700, mx: 'auto', mt: 5, mb: 6, px: 3}}>
+    return <Box component="main" sx={{maxWidth: 700, mx: 'auto', mt: {xs: 3, sm: 5}, mb: 6, px: {xs: 2, sm: 3}}}>
         <img src={logo} alt="ESN Polimi" style={{height: '15vh', display: 'block', margin: '0 auto 20px'}} />
         <Typography variant="h4" align="center" gutterBottom>ESN Wishlist</Typography>
         <Typography align="center" sx={{mb: 3}}>Share your idea for a trip or a new activity.</Typography>

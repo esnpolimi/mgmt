@@ -186,16 +186,14 @@ export default function RecentAccountTransactionsModal({account, onClose}) {
                         transaction={selectedTransaction}
                     />
                 )}
-                <Box sx={{display: 'flex', alignItems: 'center', p: 2, pb: 1}}>
-                    <Typography variant="h6" fontWeight={600}>
+                <Box sx={{display: 'flex', alignItems: 'center', p: {xs: 1.5, sm: 2}, pb: 1, gap: 1}}>
+                    <Typography variant="h6" fontWeight={600} sx={{flexGrow: 1, minWidth: 0, wordBreak: 'break-word'}}>
                         Movimenti Ultime 24h - {account?.name}
                     </Typography>
-                    <Box sx={{flexGrow: 1}}/>
                     <IconButton
                         onClick={fetchData}
                         disabled={loading}
                         title="Aggiorna"
-                        sx={{mr: 1}}
                         size="small">
                         <RefreshIcon fontSize="small"/>
                     </IconButton>
@@ -203,7 +201,7 @@ export default function RecentAccountTransactionsModal({account, onClose}) {
                         <CloseIcon fontSize="small"/>
                     </IconButton>
                 </Box>
-                <Box sx={{px: 2, pb: 2, overflow: 'auto'}}>
+                <Box sx={{px: {xs: 1, sm: 2}, pb: 2, overflow: 'auto'}}>
                     <MaterialReactTable table={table}/>
                     {transactions.length === 0 && !loading && (
                         <Typography variant="body2" sx={{mt: 2, textAlign: 'center', color: 'text.secondary'}}>

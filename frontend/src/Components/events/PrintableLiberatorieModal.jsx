@@ -115,6 +115,8 @@ export default function PrintableLiberatorieModal({open, onClose, event, listId}
                                              sx={{
                                                  display: 'flex',
                                                  alignItems: 'center',
+                                                 flexWrap: 'wrap',
+                                                 gap: 0.5,
                                                  borderBottom: '1px solid #eee',
                                                  py: 0.5,
                                                  px: 0.5,

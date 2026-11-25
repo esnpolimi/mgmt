@@ -27,12 +27,12 @@ export default function EmailVerification() {
         <Container maxWidth="sm">
             <Box
                 sx={{
-                    mt: 8,
+                    mt: {xs: 4, sm: 8},
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     textAlign: 'center',
-                    p: 3,
+                    p: {xs: 2, sm: 3},
                     borderRadius: 2,
                     boxShadow: 3,
                     bgcolor: 'background.paper'

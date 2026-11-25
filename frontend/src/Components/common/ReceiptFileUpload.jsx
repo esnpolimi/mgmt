@@ -19,7 +19,7 @@ export default function ReceiptFileUpload({
         <Box sx={{mb: 1.5}}>
             <Button
                 size={dense ? "small" : "medium"}
-                startIcon={<UploadFileIcon/>}
+                startIcon={<UploadFileIcon sx={{flexShrink: 0}}/>}
                 variant={file ? "outlined" : "contained"}
                 component="label"
                 fullWidth
@@ -27,9 +27,12 @@ export default function ReceiptFileUpload({
                     mt: 1,
                     mb: 1,
                     justifyContent: 'flex-start',
-                    textTransform: 'none'
+                    textTransform: 'none',
+                    overflow: 'hidden'
                 }}>
-                {file ? `File: ${file.name}` : label}
+                <Box component="span" sx={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0}}>
+                    {file ? `File: ${file.name}` : label}
+                </Box>
                 <input
                     type="file"
                     hidden

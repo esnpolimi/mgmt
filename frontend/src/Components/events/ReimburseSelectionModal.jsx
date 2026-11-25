@@ -364,7 +364,7 @@ export default function ReimburseSelectionModal({open, onClose, onRefresh, event
                                         const disabled = Boolean(item.disabled || completedItems[item.key] || submitting);
                                         return (
                                             <Box key={item.key}
-                                                 sx={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1}}>
+                                                 sx={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1}}>
                                                 <FormControlLabel
                                                     control={
                                                         <Checkbox

@@ -381,8 +381,8 @@ export default function EventsList() {
                 onClose={handleCloseEventModal}
                 isEdit={false}
             />}
-            <Box sx={{mx: '5%'}}>
-                <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
+            <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+                <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
                     <EventIcon sx={{mr: 2}}/>
                     <Typography variant="h4">Lista Eventi</Typography>
                     <Box sx={{flexGrow: 1}}/>
@@ -393,7 +393,7 @@ export default function EventsList() {
                     </IconButton>
                 </Box>
                 <Grid container spacing={2} sx={{mb: 2}} alignItems="center" justifyContent="flex-end">
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <InputLabel id="subscription-status-label">{names.status}</InputLabel>
                             <Select
@@ -413,7 +413,7 @@ export default function EventsList() {
                             </Select>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={itLocale}>
                                 <DatePicker
@@ -421,11 +421,12 @@ export default function EventsList() {
                                     value={filters.dateFrom}
                                     maxDate={filters.dateTo || undefined}
                                     onChange={date => handleDateChange('dateFrom', date)}
-                                    format="d MMM yyyy"/>
+                                    format="d MMM yyyy"
+                                    slotProps={{textField: {fullWidth: true}}}/>
                             </LocalizationProvider>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={itLocale}>
                                 <DatePicker
@@ -433,12 +434,13 @@ export default function EventsList() {
                                     value={filters.dateTo}
                                     minDate={filters.dateFrom || undefined}
                                     onChange={date => handleDateChange('dateTo', date)}
-                                    format="d MMM yyyy"/>
+                                    format="d MMM yyyy"
+                                    slotProps={{textField: {fullWidth: true}}}/>
                             </LocalizationProvider>
                         </FormControl>
                     </Grid>
                     {(filters.dateFrom || filters.dateTo) && (
-                        <Grid size={{xs: 12, sm: 2}} sx={{display: 'flex', alignItems: 'center'}}>
+                        <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}} sx={{display: 'flex', alignItems: 'center'}}>
                             <Button
                                 variant="outlined"
                                 color="secondary"
@@ -449,10 +451,11 @@ export default function EventsList() {
                             </Button>
                         </Grid>
                     )}
-                    <Grid size={{xs: 12, sm: 2}} sx={{ml: 'auto'}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}} sx={{ml: {lg: 'auto'}}}>
                         <OutlinedInput
                             inputRef={searchInputRef}
                             size="small"
+                            fullWidth
                             placeholder="Cerca"
                             value={search}
                             onChange={e => setSearch(e.target.value)}

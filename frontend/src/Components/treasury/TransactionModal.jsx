@@ -203,7 +203,7 @@ export default function TransactionModal({open, onClose, transaction}) {
                     {popup && <Popup key={popup.id} message={popup.message} state={popup.state}/>}
                     <Grid container spacing={2} sx={{mt: 2}}>
                         {['deposit', 'withdrawal'].includes(data.type) ? (
-                            <Grid size={{xs: 12}} sx={{display: 'flex', alignItems: 'center'}}>
+                            <Grid size={{xs: 12}} sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1}}>
                                 <Typography variant="subtitle1" gutterBottom sx={{mr: 1}}>
                                     <b>Tipo:</b>
                                 </Typography>
@@ -226,9 +226,11 @@ export default function TransactionModal({open, onClose, transaction}) {
                                 </ToggleButtonGroup>
                             </Grid>
                         ) : (
-                            <Typography variant="subtitle1" gutterBottom>
-                                <b>Tipo:</b> {names.tran_type[data.type] || 'Non specificato'}
-                            </Typography>
+                            <Grid size={{xs: 12}}>
+                                <Typography variant="subtitle1" gutterBottom>
+                                    <b>Tipo:</b> {names.tran_type[data.type] || 'Non specificato'}
+                                </Typography>
+                            </Grid>
                         )}
                         <Grid size={{xs: 12}}>
                             <ProfileSearch

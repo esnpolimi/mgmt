@@ -362,6 +362,12 @@ If `CPANEL_PYTHON_APP_ROOT` is not configured, the workflow defaults to:
 - Applied step-1 complexity refactor on events flows: extraction helpers in backend form-fields patch endpoint and frontend list accordion copy/render logic.
 - Applied step-2 complexity refactor: `event_form_submit` decomposed into 5 focused helpers (submitter resolution, duplicate check, link uploads, capacity assignment, SumUp checkout), full backend test suite (373 tests) verified green.
 - Applied step-3 complexity refactor: `subscription_detail` decomposed into focused helpers for reimbursement checks, PATCH payload normalization, auto-move response mapping, and DELETE transaction cleanup; events tests and full backend suite remain green.
+
+## 17. Frontend Responsive Layout Maintenance (2026-11-25)
+
+- Enabled MUI `responsiveFontSizes` in `frontend/src/index.jsx` and added global overflow/wrapping guards in `frontend/src/index.css` (`overflow-x: hidden` on `body`, `overflow-wrap: anywhere` on `.ql-editor`).
+- Made shared modal containers (`frontend/src/utils/sharedStyles.jsx`), toast notifications (`Popup.jsx`), `Sidebar.jsx`, `CrudTable.jsx`, `ProfileSearch.jsx`, and `ReceiptFileUpload.jsx` responsive across mobile/tablet/desktop viewports.
+- Added responsive grid/flex wrapping, horizontal table scroll containers (`MRT_Table` / `TableContainer`), `fullWidth` `DatePicker`s, and mobile-safe breakpoints across Home, Login/Auth, Forms (`ErasmusForm`, `ESNerForm`, `WhatsAppForm`, `Wishlist`, `EventForm`, `EventFormLogin`), Content (`ContentManager`, `WishlistSubmissions`), Profiles (`ErasmusProfiles`, `ESNersProfiles`, `ProfilesList`, `Profile`), Events (`EventsList`, `Event`, `EventListAccordions`, `EventModal`, `EditAnswersModal`, `SubscriptionModal`, `Reimburse*`, `PrintableLiberatorieModal`, `SharedListsSelector`), and Treasury (`TreasuryDashboard`, `AccountsList`, `TransactionsList`, `ReimbursementRequestsList`, `*Dash`, `TransactionAdd`, `TransactionModal`, `RecentAccountTransactionsModal`, `ReimburseRequestModal`).
 # Operational jobs
 
 Monthly log archiving is provided by the `archive_logs_to_drive` Django

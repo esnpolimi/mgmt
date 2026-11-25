@@ -214,7 +214,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                                 label={eventNames.date}
                                 value={localData.date}
                                 onChange={handleEventDateChange}
-                                slotProps={{textField: {variant: 'outlined'}}}
+                                slotProps={{textField: {fullWidth: true, variant: 'outlined'}}}
                                 required
                                 //error={errors.date[0]}
                             />
@@ -222,7 +222,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                     </Grid>
                     <Grid size={{xs: 12, md: 4}}>
                         <Tooltip title={isEdit && hasSubscriptions ? "Non modificabile con iscrizioni esistenti" : ""}>
-                            <span>
+                            <span style={{display: 'block', width: '100%'}}>
                                 <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale='en-gb'>
                                     <DateTimePicker
                                         label={eventNames.subscription_start_date}
@@ -259,7 +259,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                     <Grid size={{xs: 12, md: 4}}/>
                     <Grid size={{xs: 12, md: 3}}>
                         <Tooltip title={isEdit && hasSubscriptions ? "Non modificabile con iscrizioni esistenti" : ""}>
-                            <span>
+                            <span style={{display: 'block', width: '100%'}}>
                                 <TextField
                                     fullWidth
                                     label={eventNames.cost + " (decimali con punto)"}
@@ -278,7 +278,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                     </Grid>
                     <Grid size={{xs: 12, md: 3}}>
                         <Tooltip title={isEdit && hasSubscriptions ? "Non modificabile con iscrizioni esistenti" : ""}>
-                            <span>
+                            <span style={{display: 'block', width: '100%'}}>
                                 <TextField
                                     fullWidth
                                     label={eventNames.deposit + " (decimali con punto)"}
@@ -498,7 +498,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                 {(localData.organizers && localData.organizers.length > 0) && (
                     <Grid container spacing={2} sx={{mt: 1}}>
                         {localData.organizers.map((org, idx) => (
-                            <Grid size={{xs: 6}} key={`${org.profile}-${idx}`}>
+                            <Grid size={{xs: 12, sm: 6}} key={`${org.profile}-${idx}`}>
                                 <Box
                                     sx={{
                                         border: '1px solid',
@@ -507,7 +507,8 @@ export default function EventModal({open, event, isEdit, onClose}) {
                                         p: 1.5,
                                         display: 'flex',
                                         alignItems: 'center',
-                                        gap: 2,
+                                        flexWrap: 'wrap',
+                                        gap: 1,
                                         justifyContent: 'space-between'
                                     }}
                                 >
@@ -656,16 +657,15 @@ export default function EventModal({open, event, isEdit, onClose}) {
 
         return (
             <Box>
-                <Grid container spacing={2} alignItems="center" sx={{display: 'flex', mt: 2}}>
+                <Grid container spacing={2} alignItems="center" sx={{display: 'flex', flexWrap: 'wrap', mt: 2}}>
                     <Typography variant="h6">Liste</Typography>
-                    <IconButton title="Aggiungi Lista" onClick={handleAddList} sx={{ml: -2}}><AddIcon/></IconButton>
+                    <IconButton title="Aggiungi Lista" onClick={handleAddList}><AddIcon/></IconButton>
                     {!isEdit && (
                         <Button
                             variant="outlined"
                             size="small"
                             startIcon={<CopyIcon />}
                             onClick={() => setShowSharedListsDialog(true)}
-                            sx={{ ml: 1 }}
                         >
                             Usa Liste Esistenti
                         </Button>
@@ -682,8 +682,9 @@ export default function EventModal({open, event, isEdit, onClose}) {
                     const isFormList = isEdit && list.name === 'Form List';
                     return (
                         <Grid container spacing={2} alignItems="center" sx={{mt: 1}} key={index}>
-                            <Grid>
+                            <Grid size={{xs: 12, sm: 4}}>
                                 <TextField
+                                    fullWidth
                                     label={eventNames.list_name}
                                     name="name"
                                     value={list.name}
@@ -694,8 +695,9 @@ export default function EventModal({open, event, isEdit, onClose}) {
                                     //helperText={localErrors.listItems[index]?.name ? "Il nome è obbligatorio" : ""}
                                 />
                             </Grid>
-                            <Grid>
+                            <Grid size={{xs: 12, sm: 3}}>
                                 <TextField
+                                    fullWidth
                                     label={eventNames.list_capacity}
                                     name="capacity"
                                     type="number"
@@ -709,7 +711,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                                     //helperText={localErrors.listItems[index]?.capacity ? "La capacità è obbligatoria" : ""}
                                 />
                             </Grid>
-                            <Grid>
+                            <Grid size={{xs: 10, sm: 4}}>
                                 <FormControl component="fieldset">
                                     <FormLabel component="legend" sx={{fontSize: '0.9rem'}}>Tipo</FormLabel>
                                     <RadioGroup
@@ -744,7 +746,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                                     </RadioGroup>
                                 </FormControl>
                             </Grid>
-                            <Grid size={{xs: 2}}>
+                            <Grid size={{xs: 2, sm: 1}}>
                                 <IconButton
                                     onClick={() => handleDeleteList(index)}
                                     disabled={isFormList}
@@ -1009,7 +1011,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
         return (
             <Box sx={{mb: 2, p: 2, border: '1px solid #e0e0e0', borderRadius: 1}}>
                 <Grid container spacing={2} alignItems="center">
-                    <Grid size={{xs: 12, sm: isFormField ? 7 : 9}}>
+                    <Grid size={{xs: 12, sm: isFormField ? 6 : 8}}>
                         <TextField
                             fullWidth
                             label="Nome Campo"
@@ -1021,7 +1023,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                         />
                     </Grid>
 
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 3, md: 2}}>
                         <FormControl fullWidth>
                             <InputLabel id="type-label">Tipo</InputLabel>
                             <Select
@@ -1043,7 +1045,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
 
                     {/* Only show Required checkbox for form fields */}
                     {isFormField && (
-                        <Grid size={{xs: 6, sm: 1}} sx={{mr: 2}}>
+                        <Grid size={{xs: 12, sm: 'auto'}}>
                             <FormControlLabel
                                 control={
                                     <Checkbox
@@ -1094,31 +1096,28 @@ export default function EventModal({open, event, isEdit, onClose}) {
 
                 {/* Opzioni, if needed */}
                 {needsChoices && (
-                    <Box sx={{mt: 2, ml: 1}}>
+                    <Box sx={{mt: 2, ml: {xs: 0, sm: 1}}}>
                         {Array.isArray(field.choices) && field.choices.length > 0 ? (
                             field.choices.map((choice, cIdx) => (
-                                <Box key={cIdx} sx={{display: 'flex', alignItems: 'center', mb: 1}}>
-                                    <Grid size={{xs: 12, sm: 4}}>
-                                        <TextField
-                                            value={choice}
-                                            onChange={e => updateChoice(index, cIdx, e.target.value)}
-                                            size="small"
-                                            sx={{mr: 1, width: 400}}
-                                            disabled={disabled}
-                                            placeholder={`Opzione ${cIdx + 1}`}
-                                            required
-                                        />
-                                    </Grid>
-                                    <Grid size={{xs: 12, sm: 1}}>
-                                        <IconButton
-                                            onClick={() => deleteChoice(index, cIdx)}
-                                            disabled={disabled}
-                                            color="error"
-                                            size="small"
-                                        >
-                                            <DeleteIcon fontSize="small"/>
-                                        </IconButton>
-                                    </Grid>
+                                <Box key={cIdx} sx={{display: 'flex', alignItems: 'center', gap: 1, mb: 1}}>
+                                    <TextField
+                                        value={choice}
+                                        onChange={e => updateChoice(index, cIdx, e.target.value)}
+                                        size="small"
+                                        fullWidth
+                                        sx={{maxWidth: 400}}
+                                        disabled={disabled}
+                                        placeholder={`Opzione ${cIdx + 1}`}
+                                        required
+                                    />
+                                    <IconButton
+                                        onClick={() => deleteChoice(index, cIdx)}
+                                        disabled={disabled}
+                                        color="error"
+                                        size="small"
+                                    >
+                                        <DeleteIcon fontSize="small"/>
+                                    </IconButton>
                                 </Box>
                             ))
                         ) : null}
@@ -1850,7 +1849,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                                     Per chiudere il form, agire sul campo di fine iscrizioni.
                                 </Typography>
                             </Grid>
-                            <Grid size={{xs: 12, md: 4}} sx={{ml: 2}}>
+                            <Grid size={{xs: 12, md: 4}} sx={{ml: {xs: 0, md: 2}}}>
                                 <FormControlLabel
                                     label={<InfoLabel label="Consenti pagamenti online" description="Permette alle persone iscritte tramite il form di pagare online con SumUp. Attivandolo, viene preparato automaticamente il pagamento per le nuove iscrizioni idonee."/>}
                                     control={
@@ -2248,7 +2247,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                             <IconButton onClick={() => onClose(false)} sx={{minWidth: 0}}><CloseIcon/></IconButton>
                         </Box>
 
-                        <Typography variant="h5" gutterBottom sx={{mb: 2}} align="center">{title}</Typography>
+                        <Typography variant="h5" gutterBottom sx={{mb: 2, wordBreak: 'break-word'}} align="center">{title}</Typography>
 
                         {statusMessage && (<StatusBanner message={statusMessage.message} state={statusMessage.state}/>)}
 
@@ -2287,7 +2286,7 @@ export default function EventModal({open, event, isEdit, onClose}) {
                             isEdit={isEdit}
                         />
 
-                        <Box mt={2} sx={{display: 'flex', gap: 2}}>
+                        <Box mt={2} sx={{display: 'flex', gap: 2, flexWrap: 'wrap'}}>
                             <Button variant="contained" color="primary" type="submit" disabled={submitting}>
                                 {submitting ? (
                                     <CircularProgress size={24}

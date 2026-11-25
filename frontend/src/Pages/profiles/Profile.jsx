@@ -973,11 +973,11 @@ export default function Profile() {
         <Box>
             <Sidebar/>
             {loading ? <Loader/> : (
-                    <Box sx={{mx: '5%'}}>
-                        <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
+                    <Box sx={{mx: {xs: 2, sm: '5%'}}}>
+                        <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
                             <IconButton
                                 onClick={() => navigate(`/profiles/${profileType === 'ESNer' ? 'esners/' : 'erasmus/'}`)}
-                                sx={{mr: 2}}>
+                                sx={{mr: {xs: 1, sm: 2}}}>
                                 <ArrowBackIcon/>
                             </IconButton>
                             <Typography variant="h4">Profilo {profileType}</Typography>
@@ -988,31 +988,29 @@ export default function Profile() {
                                 <RefreshIcon/>
                             </IconButton>
                         </Box>
-                        <Card sx={{p: '20px'}}>
+                        <Card sx={{p: {xs: 2, sm: '20px'}}}>
                             <Grid container spacing={2}>
                                 {/* --- Personal Information Section --- */}
-                                <Grid container size={{xs: 12}} alignItems="center">
+                                <Grid container size={{xs: 12}} alignItems="center" spacing={1}>
                                     <Person sx={{color: 'primary.main'}}/>
                                     <Typography variant="h6" sx={{m: 0}}>Informazioni Personali</Typography>
-                                    <Box sx={{ml: 2, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1}}>
+                                    <Box sx={{ml: {xs: 0, sm: 2}, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1}}>
                                         <Typography variant="body2" color="text.secondary">
                                             Data Iscrizione: {dayjs(profile?.created_at).format('DD MMMM YYYY')}
                                         </Typography>
                                         {profile?.email_is_verified ? (
-                                            <Chip 
-                                                sx={{ml: 2}} 
+                                            <Chip
                                                 icon={<CheckCircleIcon />}
-                                                label="Email verificata" 
-                                                color="success" 
+                                                label="Email verificata"
+                                                color="success"
                                                 size="small"
                                             />
                                         ) : (
                                             <Tooltip title="Email non verificata" arrow>
-                                                <Chip 
-                                                    sx={{ml: 2}} 
+                                                <Chip
                                                     icon={<WarningIcon />}
-                                                    label="Email non verificata" 
-                                                    color="error" 
+                                                    label="Email non verificata"
+                                                    color="error"
                                                     size="small"
                                                     variant="outlined"
                                                 />
@@ -1113,7 +1111,7 @@ export default function Profile() {
                                             onChange={handleChange} fullWidth/>
                                     </Grid>
                                 )}
-                                {!shouldHideField('birthdate') && (
+                                { !shouldHideField('birthdate') && (
                                     <Grid size={{xs: 12, md: 3}}>
                                         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale='en-gb'>
                                             <DatePicker
@@ -1122,7 +1120,7 @@ export default function Profile() {
                                                 readOnly={readOnly.birthdate}
                                                 onChange={(date) => handleDateChange('birthdate', date)}
                                                 sx={{backgroundColor: readOnly.birthdate ? 'grey.200' : 'white'}}
-                                                slotProps={{textField: {variant: 'outlined'}}}/>
+                                                slotProps={{textField: {fullWidth: true, variant: 'outlined'}}}/>
                                         </LocalizationProvider>
                                     </Grid>
                                 )}
@@ -1168,7 +1166,7 @@ export default function Profile() {
                                 {/* --- Phone numbers --- */}
                                 {!shouldHideField('phone_prefix') && !shouldHideField('phone_number') && (
                                     <Grid size={{xs: 12}} container spacing={2}>
-                                        <Grid size={{xs: 12, md: 1.5}}>
+                                        <Grid size={{xs: 4, sm: 3, md: 1.5}}>
                                             <FormControl fullWidth required>
                                                 <InputLabel id="phone-prefix-label">{names.phone_prefix}</InputLabel>
                                                 <Select
@@ -1190,7 +1188,7 @@ export default function Profile() {
                                                 </Select>
                                             </FormControl>
                                         </Grid>
-                                        <Grid size={{xs: 12, md: 2.5}}>
+                                        <Grid size={{xs: 8, sm: 9, md: 2.5}}>
                                             {/* Box wraps the TextField and copy button */}
                                             <Box sx={{display: 'flex', alignItems: 'center', gap: 1}}>
                                                 <TextField
@@ -1201,7 +1199,7 @@ export default function Profile() {
                                                     helperText={errors.phone_number[1]}
                                                     onChange={handleChange}
                                                     slotProps={{input: {readOnly: readOnly.phone_number}}}
-                                                    sx={{backgroundColor: readOnly.phone_number ? 'grey.200' : 'white', flexGrow: 1}}
+                                                    sx={{backgroundColor: readOnly.phone_number ? 'grey.200' : 'white', flexGrow: 1, minWidth: 0}}
                                                     fullWidth/>
                                                 <Tooltip title="Copia numero" arrow>
                                                     <IconButton
@@ -1217,7 +1215,7 @@ export default function Profile() {
                                 )}
                                 {!shouldHideField('whatsapp_prefix') && !shouldHideField('whatsapp_number') && (
                                     <Grid size={{xs: 12}} container spacing={2}>
-                                        <Grid size={{xs: 12, md: 1.5}}>
+                                        <Grid size={{xs: 4, sm: 3, md: 1.5}}>
                                             <FormControl fullWidth required>
                                                 <InputLabel
                                                     id="whatsapp-prefix-label">{names.whatsapp_prefix}</InputLabel>
@@ -1240,7 +1238,7 @@ export default function Profile() {
                                                 </Select>
                                             </FormControl>
                                         </Grid>
-                                        <Grid size={{xs: 12, md: 2.5}}>
+                                        <Grid size={{xs: 8, sm: 9, md: 2.5}}>
                                             <Box sx={{display: 'flex', alignItems: 'center', gap: 1}}>
                                                 <TextField
                                                     label={names.whatsapp_number}
@@ -1250,7 +1248,7 @@ export default function Profile() {
                                                     helperText={errors.whatsapp_number[1]}
                                                     onChange={handleChange}
                                                     slotProps={{input: {readOnly: readOnly.whatsapp_number}}}
-                                                    sx={{backgroundColor: readOnly.whatsapp_number ? 'grey.200' : 'white', flexGrow: 1}}
+                                                    sx={{backgroundColor: readOnly.whatsapp_number ? 'grey.200' : 'white', flexGrow: 1, minWidth: 0}}
                                                     fullWidth/>
                                                 <Tooltip title="Copia numero" arrow>
                                                     <IconButton
@@ -1356,6 +1354,7 @@ export default function Profile() {
                                                 }}
                                                 slotProps={{
                                                     textField: {
+                                                        fullWidth: true,
                                                         variant: 'outlined',
                                                         error: profileType === 'Erasmus' && isMatricolaExpired(),
                                                         helperText: profileType === 'Erasmus' && isMatricolaExpired() ? 'Matricola scaduta' : ''
@@ -1366,8 +1365,8 @@ export default function Profile() {
                                 )}
                                 {!shouldHideField('group') && (
                                     <Grid container alignItems="center" spacing={1} sx={{width: '100%', mt: 2}}>
-                                        <Group sx={{color: 'primary.main', mr: 1}}/>
-                                        <Grid size={{xs: 12, md: 2}}>
+                                        <Grid size={{xs: 12, sm: 6, md: 3}} sx={{display: 'flex', alignItems: 'center', gap: 1}}>
+                                            <Group sx={{color: 'primary.main', flexShrink: 0}}/>
                                             <FormControl fullWidth required>
                                                 <InputLabel id="group-label">{names.group}</InputLabel>
                                                 <Select
@@ -1393,13 +1392,13 @@ export default function Profile() {
                                 )}
                             </Grid>
                         </Card>
-                        <Card sx={{p: 1, mt: 2, minHeight: '80px', display: 'flex', alignItems: 'center'}}>
-                            <Toolbar sx={{justifyContent: 'space-between', width: '100%', p: 0}}>
+                        <Card sx={{p: {xs: 1.5, sm: 2}, mt: 2, minHeight: '80px', display: 'flex', alignItems: 'center'}}>
+                            <Toolbar sx={{justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5, width: '100%', p: 0, minHeight: {xs: 'auto', sm: 64}}}>
                                 <Box sx={{display: 'flex', alignItems: 'center'}}>
                                     <EditIcon sx={{color: 'primary.main', mr: 2}}/>
                                     <Typography variant="h6">Azioni</Typography>
                                 </Box>
-                                <Box sx={{display: 'flex', gap: 1}}>
+                                <Box sx={{display: 'flex', gap: 1, flexWrap: 'wrap', width: {xs: '100%', sm: 'auto'}}}>
                                     <Button variant="contained" color="primary" onClick={handleIscriviAdEvento}>
                                         Iscrivi ad Evento
                                     </Button>
@@ -1533,8 +1532,8 @@ export default function Profile() {
                             </Grid>
                             <Grid size={{xs: 12, md: 6}}>
                                 <Card sx={{p: 2}}>
-                                    <Box sx={{display: 'flex', alignItems: 'center', mb: 2}}>
-                                        <CreditCardIcon sx={{color: 'primary.main', mr: 2}}/>
+                                    <Box sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2}}>
+                                        <CreditCardIcon sx={{color: 'primary.main', mr: 1}}/>
                                         <Typography variant="h5" sx={{flexGrow: 1}}>ESNcards</Typography>
                                         {isBoardMember && (
                                             <Tooltip
@@ -1594,7 +1593,7 @@ export default function Profile() {
                                         </IconButton>
                                     </Box>
                                     <Collapse in={showSubscriptions} timeout="auto" unmountOnExit>
-                                        <Box sx={{mt: 1}}>
+                                        <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
                                             <MRT_Table table={subscriptionsTable}/>
                                         </Box>
                                     </Collapse>
@@ -1629,7 +1628,7 @@ export default function Profile() {
                                                 </IconButton>
                                             </Box>
                                             <Collapse in={showOrganizedEvents} timeout="auto" unmountOnExit>
-                                                <Box sx={{mt: 1}}>
+                                                <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
                                                     <MRT_Table table={organizedEventsTable}/>
                                                 </Box>
                                             </Collapse>
@@ -1657,7 +1656,7 @@ export default function Profile() {
                                             </IconButton>
                                         </Box>
                                         <Collapse in={showReimbursements} timeout="auto" unmountOnExit>
-                                            <Box sx={{mt: 1}}>
+                                            <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
                                                 {reimbursementsLoading ? <Loader/> : <MRT_Table table={reimbursementsTable}/>}
                                             </Box>
                                         </Collapse>

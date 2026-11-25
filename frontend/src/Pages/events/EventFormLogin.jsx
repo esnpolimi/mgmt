@@ -265,16 +265,17 @@ export default function EventFormLogin() {
             <CssBaseline/>
             <Box
                 sx={{
-                    marginTop: 8,
+                    marginTop: {xs: 4, sm: 8},
+                    mb: 4,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                 }}>
-                <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', marginBottom: "8px"}}/>
+                <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "8px"}}/>
                 <Typography variant="h5" gutterBottom align="center">
                     Event Subscription Form
                 </Typography>
-                <Typography variant="h4" gutterBottom align="center" component="div">
+                <Typography variant="h4" gutterBottom align="center" component="div" sx={{wordBreak: 'break-word'}}>
                     <i>{eventData.name}</i>
                 </Typography>
                 <Box sx={{width: '100%'}}>

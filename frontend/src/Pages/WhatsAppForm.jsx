@@ -146,7 +146,7 @@ export default function WhatsAppForm() {
     /* ── Result screen (shown after any successful submit) ── */
     if (isSubmitted) {
         return (
-            <Box sx={{ maxWidth: 600, margin: 'auto', mt: 8, mb: 8, px: 4, textAlign: 'center' }}>
+            <Box sx={{ maxWidth: 600, margin: 'auto', mt: { xs: 4, sm: 8 }, mb: 8, px: { xs: 2, sm: 4 }, textAlign: 'center' }}>
                 <img
                     src={logo}
                     alt="ESN Polimi Logo"
@@ -184,7 +184,7 @@ export default function WhatsAppForm() {
             component="form"
             noValidate
             onSubmit={handleSubmit}
-            sx={{ maxWidth: 800, margin: 'auto', mt: 5, mb: 5, px: 4 }}
+            sx={{ maxWidth: 800, margin: 'auto', mt: { xs: 3, sm: 5 }, mb: 5, px: { xs: 2, sm: 4 } }}
         >
             {/* Logo */}
             <img

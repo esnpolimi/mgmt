@@ -361,7 +361,9 @@ export default function ESNerForm() {
                  flexDirection="column"
                  alignItems="center"
                  justifyContent="center"
-                 height="100vh"
+                 minHeight="100vh"
+                 px={{xs: 2, sm: 4}}
+                 py={4}
                  bgcolor="#fff">
                 <CheckCircleOutlineIcon style={{fontSize: 100, color: green[500]}}/>
                 <Typography variant="h4" align="center" gutterBottom>
@@ -382,20 +384,22 @@ export default function ESNerForm() {
     }
 
     return (
-        <Box component="form" noValidate sx={{maxWidth: 800, margin: 'auto', mt: 5, mb: 5, px: 4}}
+        <Box component="form" noValidate sx={{maxWidth: 800, margin: 'auto', mt: {xs: 3, sm: 5}, mb: 5, px: {xs: 2, sm: 4}}}
              onSubmit={handleSubmit}>
             <img
                 src={logo}
                 alt='ESN Polimi Logo'
                 style={{
                     height: '20vh',
+                    maxWidth: '100%',
+                    objectFit: 'contain',
                     marginBottom: "4px",
                     display: 'block',
                     marginLeft: 'auto',
                     marginRight: 'auto'
                 }}
             />
-            <Typography variant="h4" align="center" gutterBottom mb={5}>Registrazione ESN Polimi - ESNer</Typography>
+            <Typography variant="h4" align="center" gutterBottom mb={{xs: 3, sm: 5}}>Registrazione ESN Polimi - ESNer</Typography>
 
             {statusMessage && (<StatusBanner message={statusMessage.message} state={statusMessage.state}/>)}
 
@@ -440,7 +444,7 @@ export default function ESNerForm() {
                             onChange={(date) => handleDateChange('birthdate', date)}
                             maxDate={dayjs()}
                             required
-                            slotProps={{textField: {variant: 'outlined'}}}/>
+                            slotProps={{textField: {fullWidth: true, variant: 'outlined'}}}/>
                     </LocalizationProvider>
                 </Grid>
                 <Grid size={{xs: 12, sm: 6}}>
@@ -724,7 +728,7 @@ export default function ESNerForm() {
                             label="Data di Scadenza *"
                             value={formData.document_expiration}
                             onChange={(date) => handleDateChange('document_expiration', date)}
-                            slotProps={{textField: {variant: 'outlined'}}}/>
+                            slotProps={{textField: {fullWidth: true, variant: 'outlined'}}}/>
                     </LocalizationProvider>
                 </Grid>
             </Grid>

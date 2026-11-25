@@ -125,7 +125,11 @@ export default function TransactionsDash({limit = 3}) {
                     <RefreshIcon/>
                 </IconButton>
             </Box>
-            {isLoading ? <Loader/> : <MRT_Table table={table}/>}
+            {isLoading ? <Loader/> : (
+                <Box sx={{width: '100%', overflowX: 'auto'}}>
+                    <MRT_Table table={table}/>
+                </Box>
+            )}
             {popup && <Popup key={popup.id} message={popup.message} state={popup.state}/>}
         </Box>
     );

@@ -24,7 +24,7 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
-import {createTheme, ThemeProvider} from '@mui/material/styles';
+import {createTheme, responsiveFontSizes, ThemeProvider} from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import {itIT} from '@mui/material/locale';
 
@@ -46,11 +46,13 @@ const theme = createTheme({
     },
 });
 
+const localizedTheme = responsiveFontSizes(createTheme(theme, itIT));
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
 
 root.render(
     <Sentry.ErrorBoundary fallback={<p>An unexpected error occurred.</p>}>
-        <ThemeProvider theme={createTheme(theme, itIT)}>
+        <ThemeProvider theme={localizedTheme}>
             <CssBaseline/>
             <App/>
         </ThemeProvider>

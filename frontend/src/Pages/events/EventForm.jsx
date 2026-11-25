@@ -368,25 +368,25 @@ export default function EventForm() {
     return (
         <Container component="main" maxWidth="sm">
             <CssBaseline/>
-            <Box sx={{marginTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-                <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', marginBottom: "4px"}}/>
+            <Box sx={{marginTop: {xs: 4, sm: 8}, display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
+                <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "4px"}}/>
                 <Typography variant="h5" gutterBottom align="center">
                     Event Subscription Form
                 </Typography>
-                <Typography variant="h4" gutterBottom align="center" component="div">
+                <Typography variant="h4" gutterBottom align="center" component="div" sx={{wordBreak: 'break-word'}}>
                     <i>{eventData.name}</i>
                 </Typography>
                 {formNote && (
-                    <Paper elevation={3} style={{ padding: '20px', marginBottom: '25px', backgroundColor: '#fffbe6', border: '1px solid #ffe58f' }}>
+                    <Paper elevation={3} style={{ width: '100%', padding: '20px', marginBottom: '25px', backgroundColor: '#fffbe6', border: '1px solid #ffe58f' }}>
                       <Typography variant="h6" style={{ color: '#ad8b00', fontWeight: 'bold' }}>
                         Notes for participants:
                       </Typography>
-                      <Typography variant="body1" style={{ marginTop: '10px', whiteSpace: 'pre-line' }}>
+                      <Typography variant="body1" style={{ marginTop: '10px', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
                         {formNote}
                       </Typography>
                     </Paper>
                 )}
-                <Alert severity="info" sx={{mb: 2}}>
+                <Alert severity="info" sx={{mb: 2, width: '100%'}}>
                     {eventData.allow_online_payment
                         ? "Reminder: Your position in Main/Waiting List will be assigned when your online payment succeeds. Earlier payment = higher priority."
                         : "Reminder: Your position in Main/Waiting List will be assigned when you pay at the office. Order of in‑office payments decides priority."}
@@ -456,7 +456,7 @@ export default function EventForm() {
                             const selected = selectedServices.find(s => (s.service_id || s.name) === key);
                             return (
                                 <Box key={key} sx={{mb: 2}}>
-                                    <Box sx={{display: 'flex', alignItems: 'center', gap: 1, mb: 0.5}}>
+                                    <Box sx={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 0.5}}>
                                         <FormControlLabel
                                             control={
                                                 <Checkbox
@@ -562,7 +562,7 @@ export default function EventForm() {
                                         label="Prefix"
                                         value={externalWhatsappPrefix}
                                         onChange={(e) => setExternalWhatsappPrefix(e.target.value)}
-                                        sx={{width: 140}}
+                                        sx={{width: {xs: 110, sm: 140}, flexShrink: 0}}
                                         required
                                     >
                                         {countryCodes.filter((c, idx, arr) => 
@@ -827,7 +827,7 @@ export default function EventForm() {
                                                         label="Prefix"
                                                         value={prefix}
                                                         onChange={e => setPhoneValue(field.name, e.target.value, number)}
-                                                        sx={{width: 140}}
+                                                        sx={{width: {xs: 110, sm: 140}, flexShrink: 0}}
                                                         required={field.required}
                                                     >
                                                         {dialEntries.map(entry => (

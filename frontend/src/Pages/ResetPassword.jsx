@@ -70,13 +70,14 @@ export default function ResetPassword() {
         <Container maxWidth="xs">
             <Box
                 sx={{
-                    marginTop: 8,
+                    marginTop: {xs: 4, sm: 8},
+                    mb: 4,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                 }}>
-                <img alt='' src={logo || ''} style={{height: '25vh'}}/>
-                <Typography style={{marginTop: 10}} variant="h5">Reimposta Password</Typography>
+                <img alt='' src={logo || ''} style={{height: '25vh', maxWidth: '100%', objectFit: 'contain'}}/>
+                <Typography sx={{mt: 1}} variant="h5" align="center">Reimposta Password</Typography>
                 {statusMessage && <StatusBanner message={statusMessage.message} state={statusMessage.state}/>}
                 {!isSubmitted && (<>
                     <TextField

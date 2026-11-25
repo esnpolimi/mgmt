@@ -98,9 +98,9 @@ export default function AccountsList() {
                     return <Chip label="N/A" color="warning"/>;
                 }
                 return (
-                    <Box sx={{}}>
+                    <Box sx={{display: 'flex', flexWrap: 'wrap', gap: 0.5}}>
                         {groups.map((group) => (
-                            <Chip key={group.id ?? String(group)} label={group.name ?? String(group)} color="default" sx={{mr: 1}}/>
+                            <Chip key={group.id ?? String(group)} label={group.name ?? String(group)} color="default"/>
                         ))}
                     </Box>
                 );
@@ -209,13 +209,13 @@ export default function AccountsList() {
                 onClose={handleCloseTransactionModal}
                 account={selectedAccount}
             />
-            <Box sx={{mx: '5%'}}>
+            <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
 
-                <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
+                <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
                     <IconButton onClick={() => {
                         navigate(-1);
-                    }} sx={{mr: 2}}><ArrowBackIcon/></IconButton>
-                    <StoreIcon sx={{mr: 2}}/>
+                    }} sx={{mr: {xs: 1, sm: 2}}}><ArrowBackIcon/></IconButton>
+                    <StoreIcon sx={{mr: {xs: 1, sm: 2}}}/>
                     <Typography variant="h4">Lista Casse</Typography>
                     <Box sx={{flexGrow: 1}}/>
                     <IconButton onClick={refreshAccountsData}

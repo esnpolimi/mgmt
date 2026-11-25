@@ -139,13 +139,13 @@ const ProfilesList = forwardRef(function ProfilesList({apiEndpoint, columns, col
         localization: MRT_Localization_IT,
         renderTopToolbarCustomActions: () => {
             return (
-                <Box sx={{display: 'flex', flexDirection: 'row'}}>
+                <Box sx={{display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 1}}>
                     <Button
                         variant="outlined"
                         color="primary"
                         startIcon={<OpenInNewIcon/>}
                         onClick={() => window.open(profileType === 'Erasmus' ? '/erasmus_form' : '/esner_form', "_blank")}
-                        sx={{ml: 2}}
+                        sx={{ml: {xs: 0, sm: 2}}}
                     >
                         {profileType === "Erasmus" ? "Iscrivi Erasmus" : "Iscrivi ESNer"}
                     </Button>
@@ -163,7 +163,7 @@ const ProfilesList = forwardRef(function ProfilesList({apiEndpoint, columns, col
     };
 
     return (
-        <Box sx={{mx: '5%'}}>
+        <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
             <Grid
                 container
                 spacing={2}
@@ -172,7 +172,7 @@ const ProfilesList = forwardRef(function ProfilesList({apiEndpoint, columns, col
                 justifyContent="space-between"
             >
                 {/* New ordering selector */}
-                <Grid size={{xs: 12, md: 3}}>
+                <Grid size={{xs: 12, sm: 6, md: 3}}>
                     <FormControl fullWidth>
                         <InputLabel id="ordering-label">Ordina per</InputLabel>
                         <Select
@@ -225,7 +225,7 @@ const ProfilesList = forwardRef(function ProfilesList({apiEndpoint, columns, col
                     </Select>
                 </FormControl>
             </Grid>
-            <Grid size={{xs: 12, md: 2}}>
+            <Grid size={{xs: 12, sm: 6, md: 2}}>
                 <FormControl fullWidth>
                     <InputLabel id="esncard-validity-label">Validità ESNcard</InputLabel>
                     <Select
@@ -246,7 +246,7 @@ const ProfilesList = forwardRef(function ProfilesList({apiEndpoint, columns, col
                 </FormControl>
             </Grid>
             {profileType === 'ESNer' && groups.length > 0 && (
-                <Grid size={{xs: 12, md: 2}}>
+                <Grid size={{xs: 12, sm: 6, md: 2}}>
                     <FormControl fullWidth>
                         <InputLabel id="group-label">Gruppi</InputLabel>
                         <Select
@@ -267,7 +267,7 @@ const ProfilesList = forwardRef(function ProfilesList({apiEndpoint, columns, col
                     </FormControl>
                 </Grid>
             )}
-            <Grid size={{xs: 12, md: 3}} sx={{ml: {sm: 'auto'}}}>
+            <Grid size={{xs: 12, sm: 6, md: 3}} sx={{ml: {md: 'auto'}}}>
                 <OutlinedInput
                     inputRef={searchInputRef}
                     size="small"

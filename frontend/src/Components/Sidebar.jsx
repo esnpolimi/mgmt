@@ -70,6 +70,7 @@ export default function Sidebar() {
     const drawer = (
         <Box sx={{
             width: 250,
+            maxWidth: '85vw',
             display: 'flex',
             flexDirection: 'column',
             height: '100%'
