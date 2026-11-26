@@ -134,6 +134,11 @@ Next step is to import a local copy of a database dump (SQL file) into your loca
 - Login with user `user` and password `password`
 - Click on the `newgest` database, then Check All tables and Drop them, making sure no tables are present anymore
 - Click on the `Import` tab, then choose the SQL file and click `Import` (leave all other options as default)
+- Anonymize personal data on the local database before testing (see [backend/README_Scripts.md](backend/README_Scripts.md#anonymize-imported-local-database-gdpr-compliance-for-local-testing)):
+
+  ```bash
+  docker compose -f local.yml exec backend python manage.py anonymize_db
+  ```
 
 
 # Install and Update Dependencies
