@@ -17,6 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.core.mail import send_mail
 
+from backend.project_identity import apply_workbook_identity
 from events.models import Subscription, Event
 from profiles.models import Profile
 from treasury.models import Account, ESNcard, Settings, ReimbursementRequest
@@ -963,7 +964,7 @@ def transactions_export(request):
     ).order_by('-created_at')
     txs_qs = apply_transaction_filters(txs_qs, request)
 
-    wb = Workbook()
+    wb = apply_workbook_identity(Workbook(), title="Bilancio Tesoreria")
     ws = wb.active
     ws.title = "Bilancio"
 

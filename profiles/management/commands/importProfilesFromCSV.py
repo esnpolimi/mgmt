@@ -33,6 +33,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment, PatternFill
 from openpyxl.utils import get_column_letter
 
+from backend.project_identity import apply_workbook_identity
 from users.models import User
 from utils.country_prefix_utils import load_country_data, map_country_to_code, get_prefix_by_country_code
 
@@ -396,7 +397,7 @@ class Command(BaseCommand):
                 os.makedirs(export_dir, exist_ok=True)
 
             # Create a workbook and worksheet
-            wb = Workbook()
+            wb = apply_workbook_identity(Workbook(), title="Profiles Export")
             ws = wb.active
             ws.title = "Profiles"
 
