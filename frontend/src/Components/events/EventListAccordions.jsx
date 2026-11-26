@@ -24,7 +24,8 @@ import {
     ContentCopy as ContentCopyIcon,
     Check as CheckIcon,
     ArrowUpward as ArrowUpwardIcon,
-    ArrowDownward as ArrowDownwardIcon
+    ArrowDownward as ArrowDownwardIcon,
+    ForwardToInbox as ForwardToInboxIcon
 } from '@mui/icons-material';
 import {MaterialReactTable, useMaterialReactTable} from 'material-react-table';
 import {MRT_Localization_IT} from "material-react-table/locales/it";
@@ -57,6 +58,18 @@ function toExcelSafe(value) {
     if (typeof value !== 'string') return value;
     const s = value.trim();
     return /^[=+\-@]/.test(s) ? `'${s}` : value;
+}
+
+function isSubscriptionUnpaid(sub) {
+    if (!sub || sub.sumup_transaction_id) return false;
+    const quotaPending = sub.status_quota === 'pending';
+    const depositPending = sub.status_cauzione === 'pending';
+    const servicesPending = Number(sub.services_total || 0) > 0 && sub.status_services === 'pending';
+    return quotaPending || depositPending || servicesPending;
+}
+
+function getSubscriptionRecipientEmail(sub) {
+    return sub?.profile?.email || sub?.additional_data?.form_email || sub?.additional_data?.external_email || '';
 }
 
 function extractCopyableHeaderValues(headerRow) {
@@ -242,6 +255,8 @@ export default memo(function EventListAccordions({
                                                      onOpenReimburseMenu,
                                                      onOpenPrintableLibetatorie,
                                                      onOpenEditAnswers,
+                                                     onSendPaymentLinks,
+                                                     sendingPaymentLink,
                                                      canChangeSubscription,
                                                      canChangeTransactions,
                                                      isBoardMember,
@@ -356,6 +371,7 @@ export default memo(function EventListAccordions({
             const technicalAdditionalFields = new Set([
                 'subscription_confirmation_email_sent',
                 'payment_confirmation_email_sent',
+                'online_payment_link_email_sent',
                 'subscription_confirmation_email_sent_at',
                 'payment_confirmation_email_sent_at',
                 'form_email'
@@ -641,10 +657,11 @@ export default memo(function EventListAccordions({
             // Actions column (sticky/pinned left)
             const hasServices = Array.isArray(data?.services) && data.services.length > 0;
             const hasAnyRefundCategory = hasDeposit || hasQuota || hasServices;
+            const showPaymentLinkAction = Boolean(data?.allow_online_payment && hasPayments && onSendPaymentLinks);
             const actionsColumn = hasAnyRefundCategory ? {
                 accessorKey: 'actions',
                 header: 'Azioni',
-                size: 120,
+                size: showPaymentLinkAction ? 145 : 120,
                 enableSorting: false,
                 enableColumnActions: false,
                 Cell: ({row}) => {
@@ -656,6 +673,18 @@ export default memo(function EventListAccordions({
 
                     // --- Disable reimbursement if event.reimbursements_by_organizers_only is true and user is not allowed ---
                     const reimbursementsRestricted = data.reimbursements_by_organizers_only && !(isBoardMember || isOrganizer);
+
+                    const isUnpaid = isSubscriptionUnpaid(sub);
+                    const recipientEmail = getSubscriptionRecipientEmail(sub);
+                    const paymentLinkTooltip = !canChangeSubscription
+                        ? 'Non hai i permessi per inviare il link di pagamento'
+                        : !isUnpaid
+                            ? 'Iscrizione già pagata'
+                            : !recipientEmail
+                                ? 'Nessun indirizzo email disponibile'
+                                : sub.sumup_checkout_id
+                                    ? 'Reinvia link di pagamento (o rigenera se scaduto)'
+                                    : 'Invia link di pagamento';
 
                     return (<>
                         <IconButton
@@ -681,6 +710,22 @@ export default memo(function EventListAccordions({
                         >
                             <PriceCheckIcon/>
                         </IconButton>
+                        {showPaymentLinkAction && (
+                            <IconButton
+                                title={paymentLinkTooltip}
+                                aria-label="Invia link di pagamento"
+                                color="info"
+                                disabled={!canChangeSubscription || !isUnpaid || !recipientEmail || sendingPaymentLink}
+                                onClick={e => {
+                                    e.stopPropagation();
+                                    if (canChangeSubscription && isUnpaid && recipientEmail) {
+                                        onSendPaymentLinks([sub]);
+                                    }
+                                }}
+                            >
+                                <ForwardToInboxIcon/>
+                            </IconButton>
+                        )}
                     </>);
                 },
             } : {
@@ -801,7 +846,7 @@ export default memo(function EventListAccordions({
                 formAspectCaption
             };
         });
-    }, [data, hasDeposit, hasQuota, isBoardMember, isOrganizer, onOpenEditAnswers, onOpenReimburseMenu, onOpenReimburseDeposits, showFormColumns, showAdditionalColumns, showProfileColumns, sortByList]);
+    }, [data, hasDeposit, hasQuota, hasPayments, canChangeSubscription, isBoardMember, isOrganizer, onOpenEditAnswers, onOpenReimburseMenu, onOpenReimburseDeposits, onSendPaymentLinks, sendingPaymentLink, showFormColumns, showAdditionalColumns, showProfileColumns, sortByList]);
 
     // Build a vCard 3.0 file for an array of subscription objects
     const buildVCard = (subs) => {
@@ -1012,6 +1057,22 @@ export default memo(function EventListAccordions({
                                         Esporta contatti (vCard)
                                     </Button>
                                 )}
+                                {selectedCount >= 1 && data?.allow_online_payment && hasPayments && onSendPaymentLinks && (() => {
+                                    const unpaidWithEmail = selectedRows
+                                        .map(r => r.original)
+                                        .filter(s => isSubscriptionUnpaid(s) && getSubscriptionRecipientEmail(s));
+                                    return (
+                                        <Button
+                                            variant="outlined"
+                                            color="info"
+                                            startIcon={<ForwardToInboxIcon/>}
+                                            disabled={!canChangeSubscription || unpaidWithEmail.length === 0 || sendingPaymentLink}
+                                            onClick={() => onSendPaymentLinks(selectedRows.map(r => r.original))}
+                                        >
+                                            Invia Link Pagamento
+                                        </Button>
+                                    );
+                                })()}
                                 {hasDeposit && canChangeTransactions && selectedCount === 0 && isBoardMember && (
                                     <Button variant="contained"
                                             color="success"
@@ -1040,7 +1101,7 @@ export default memo(function EventListAccordions({
                 },
             }
         }));
-    }, [listConfigs, data, canChangeSubscription, canChangeTransactions, isBoardMember, isLeadOrganizer, onOpenSubscriptionModal, onEditSubscription, onMoveToList, onOpenReimburseDeposits, onOpenPrintableLibetatorie]);
+    }, [listConfigs, data, hasPayments, canChangeSubscription, canChangeTransactions, isBoardMember, isLeadOrganizer, onOpenSubscriptionModal, onEditSubscription, onMoveToList, onOpenReimburseDeposits, onOpenPrintableLibetatorie, onSendPaymentLinks, sendingPaymentLink]);
 
     if (!lists || lists.length === 0) {
         return <Typography>Nessuna lista disponibile (aggiungine una per poter iscrivere)</Typography>;

@@ -1,7 +1,22 @@
 import React, {useEffect, useState} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 import Sidebar from "../../Components/Sidebar";
-import {Box, Button, Card, CardContent, Chip, Divider, IconButton, Typography, Grid} from "@mui/material";
+import {
+    Box,
+    Button,
+    Card,
+    CardContent,
+    Chip,
+    CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    Divider,
+    IconButton,
+    Typography,
+    Grid
+} from "@mui/material";
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import DescriptionIcon from '@mui/icons-material/Description';
@@ -62,6 +77,11 @@ export default function Event() {
     const [singleSubToReimburse, setSingleSubToReimburse] = useState(null);
     const [editAnswersModalOpen, setEditAnswersModalOpen] = useState(false);
     const [editAnswersSubscription, setEditAnswersSubscription] = useState(null);
+    const [paymentLinkDialog, setPaymentLinkDialog] = useState({
+        open: false,
+        subscriptions: [],
+        sending: false,
+    });
     const hasDeposit = data?.deposit > 0;
     const hasQuota = data?.cost > 0;
 
@@ -239,6 +259,123 @@ export default function Event() {
         const url = window.location.origin + `/event/${data.id}/formlogin/`;
         navigator.clipboard.writeText(url).then(() => {
             setPopup({message: "Link del form copiato!", state: "success", id: Date.now()});
+        });
+    };
+
+    const isUnpaidSubscription = (sub) => {
+        if (!sub || sub.sumup_transaction_id) return false;
+        return (
+            sub.status_quota === 'pending' ||
+            sub.status_cauzione === 'pending' ||
+            (Number(sub.services_total || 0) > 0 && sub.status_services === 'pending')
+        );
+    };
+
+    const getRecipientEmail = (sub) => (
+        sub?.profile?.email || sub?.additional_data?.form_email || sub?.additional_data?.external_email || ''
+    );
+
+    const handleOpenSendPaymentLinks = (subs) => {
+        const list = Array.isArray(subs) ? subs : [subs];
+        setPaymentLinkDialog({
+            open: true,
+            subscriptions: list,
+            sending: false,
+        });
+    };
+
+    const handleClosePaymentLinkDialog = () => {
+        if (paymentLinkDialog.sending) return;
+        setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+    };
+
+    const handleConfirmSendPaymentLinks = async () => {
+        const allSelected = paymentLinkDialog.subscriptions || [];
+        const eligible = allSelected.filter(s => isUnpaidSubscription(s) && getRecipientEmail(s));
+        if (eligible.length === 0) {
+            setPopup({
+                message: "Nessuna iscrizione idonea selezionata (tutte già pagate o senza email).",
+                state: "warning",
+                id: Date.now()
+            });
+            handleClosePaymentLinkDialog();
+            return;
+        }
+
+        setPaymentLinkDialog(prev => ({...prev, sending: true}));
+
+        if (eligible.length === 1) {
+            const target = eligible[0];
+            await fetchCustom("POST", `/subscription/${target.id}/send_payment_link/`, {
+                body: {},
+                onSuccess: (resp) => {
+                    setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+                    const email = resp?.recipient || getRecipientEmail(target);
+                    setPopup({
+                        message: `${resp?.message || "Link di pagamento inviato."} (${email})`,
+                        state: "success",
+                        id: Date.now()
+                    });
+                    if (resp?.new_checkout_created) {
+                        refreshEventData();
+                    }
+                },
+                onError: async (err) => {
+                    setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+                    if (err?.json) {
+                        try {
+                            const json = await err.json();
+                            if (json?.already_paid) {
+                                refreshEventData();
+                            }
+                            setPopup({
+                                message: json?.error || json?.message || "Errore durante l'invio del link di pagamento.",
+                                state: json?.already_paid ? "warning" : "error",
+                                id: Date.now()
+                            });
+                            return;
+                        } catch {
+                            // fall through to defaultErrorHandler
+                        }
+                    }
+                    defaultErrorHandler(err, setPopup);
+                }
+            });
+            return;
+        }
+
+        await fetchCustom("POST", `/send-payment-links/`, {
+            body: {
+                subscriptionIds: eligible.map(s => s.id),
+            },
+            onSuccess: (resp) => {
+                setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+                const sentCount = resp?.sent_count || 0;
+                const newCount = resp?.new_checkout_count || 0;
+                const skippedCount = (resp?.skipped_count || 0) + (allSelected.length - eligible.length);
+                const failedCount = resp?.failed_count || 0;
+
+                const parts = [`Inviati ${sentCount} link di pagamento`];
+                if (newCount > 0) parts[0] += ` (${newCount} nuovi checkout generati)`;
+                if (skippedCount > 0) parts.push(`${skippedCount} saltate (già pagate o senza email)`);
+                if (failedCount > 0) parts.push(`${failedCount} non riuscite`);
+
+                const state = failedCount > 0 && sentCount === 0
+                    ? "error"
+                    : (failedCount > 0 || skippedCount > 0)
+                        ? "warning"
+                        : "success";
+                setPopup({message: parts.join(' · '), state, id: Date.now()});
+
+                const reconciledRemote = (resp?.skipped || []).some(item => item.reconciled_remote);
+                if (newCount > 0 || reconciledRemote) {
+                    refreshEventData();
+                }
+            },
+            onError: (err) => {
+                setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+                defaultErrorHandler(err, setPopup);
+            }
         });
     };
 
@@ -523,6 +660,8 @@ export default function Event() {
                                                 onOpenReimburseMenu={handleOpenReimburseMenu}
                                                 onOpenPrintableLibetatorie={handleOpenPrintableLibetatorie}
                                                 onOpenEditAnswers={handleOpenEditAnswers}
+                                                onSendPaymentLinks={handleOpenSendPaymentLinks}
+                                                sendingPaymentLink={paymentLinkDialog.sending}
                                                 canChangeSubscription={canManageSubscriptions}
                                                 canChangeTransactions={canChangeTransactions}
                                                 isBoardMember={isBoardMember}
@@ -537,6 +676,63 @@ export default function Event() {
                     </>
                 )}
                 {popup && <Popup key={popup.id} message={popup.message} state={popup.state}/>}
+                <Dialog
+                    open={paymentLinkDialog.open}
+                    onClose={handleClosePaymentLinkDialog}
+                    maxWidth="sm"
+                    fullWidth
+                >
+                    <DialogTitle>Invia Link di Pagamento</DialogTitle>
+                    <DialogContent>
+                        {(() => {
+                            const selected = paymentLinkDialog.subscriptions || [];
+                            const eligible = selected.filter(s => isUnpaidSubscription(s) && getRecipientEmail(s));
+                            const skippedPaid = selected.filter(s => !isUnpaidSubscription(s)).length;
+                            const skippedNoEmail = selected.filter(s => isUnpaidSubscription(s) && !getRecipientEmail(s)).length;
+                            return (
+                                <Box sx={{display: 'flex', flexDirection: 'column', gap: 1.5, pt: 0.5}}>
+                                    {eligible.length === 1 ? (
+                                        <Typography variant="body1">
+                                            Invierai il link di pagamento online a{' '}
+                                            <b>{eligible[0].profile_name || eligible[0].external_name || `Iscrizione #${eligible[0].id}`}</b>{' '}
+                                            ({getRecipientEmail(eligible[0])}).
+                                        </Typography>
+                                    ) : (
+                                        <Typography variant="body1">
+                                            Invierai il link di pagamento online a <b>{eligible.length}</b> iscritti non ancora pagati.
+                                        </Typography>
+                                    )}
+                                    {(skippedPaid > 0 || skippedNoEmail > 0) && (
+                                        <Typography variant="body2" color="text.secondary">
+                                            Saranno escluse:{' '}
+                                            {[
+                                                skippedPaid > 0 ? `${skippedPaid} già pagate` : null,
+                                                skippedNoEmail > 0 ? `${skippedNoEmail} senza email` : null,
+                                            ].filter(Boolean).join(', ')}.
+                                        </Typography>
+                                    )}
+                                    <Typography variant="body2" color="text.secondary">
+                                        Se il link precedente è scaduto o fallito su SumUp, ne verrà generato automaticamente uno nuovo.
+                                    </Typography>
+                                </Box>
+                            );
+                        })()}
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={handleClosePaymentLinkDialog} color="secondary" disabled={paymentLinkDialog.sending}>
+                            Annulla
+                        </Button>
+                        <Button
+                            onClick={handleConfirmSendPaymentLinks}
+                            color="primary"
+                            variant="contained"
+                            disabled={paymentLinkDialog.sending}
+                            startIcon={paymentLinkDialog.sending ? <CircularProgress size={16} color="inherit"/> : null}
+                        >
+                            {paymentLinkDialog.sending ? 'Invio...' : 'Invia'}
+                        </Button>
+                    </DialogActions>
+                </Dialog>
             </Box>
         </Box>
     );

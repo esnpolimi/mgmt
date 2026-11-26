@@ -167,6 +167,9 @@ export default function EventPayment() {
                                 } else if (st === 'FAILED' || st === 'CANCELED') {
                                     setStatus('failed');
                                     setMessage('Payment failed.');
+                                } else if (st === 'EXPIRED') {
+                                    setStatus('failed');
+                                    setMessage('Payment link expired. Please contact the event organizers to request a new payment link.');
                                 } else if (st === 'PENDING') {
                                     setStatus('processing');
                                     setMessage('Awaiting confirmation...');

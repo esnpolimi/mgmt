@@ -3577,3 +3577,319 @@ class CoordinationEventTests(EventsBaseTestCase):
 		self.assertTrue(event_views._whatsapp_link_eligible(in_polimi))
 		self.assertTrue(event_views._whatsapp_link_eligible(in_bocconi))
 		self.assertFalse(event_views._whatsapp_link_eligible(in_waiting))
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class ResendPaymentLinkTests(EventsBaseTestCase):
+	"""Tests for sending/resending and regenerating SumUp payment links by event organizers."""
+
+	def setUp(self):
+		self.board_profile = _create_profile("board-paylink@esnpolimi.it", name="Board", surname="Pay")
+		self.board_user = _create_user(self.board_profile)
+		self.board_user.groups.add(self.group_board)
+
+		self.event = _create_event(name="Trip PayLink", allow_online_payment=True, cost=20, deposit=10)
+		self.main_list = _create_event_list(self.event, name="Main List", capacity=50, is_main_list=True)
+		self.waiting_list = _create_event_list(self.event, name="Waiting List", capacity=20, is_main_list=False, is_waiting_list=True)
+		self.form_list = _create_event_list(self.event, name="Form List", capacity=100, is_main_list=False, is_waiting_list=False)
+
+	def _create_valid_payer(self, email="payer-link@uni.it"):
+		prof = _create_profile(email, is_esner=False, name="Giulia", surname="Bianchi")
+		ESNcard.objects.create(profile=prof, number=f"CARD-{prof.pk}")
+		return prof
+
+	def test_requires_auth_and_organizer_or_board_permissions(self):
+		payer = self._create_valid_payer("perm-payer@uni.it")
+		sub = Subscription.objects.create(profile=payer, event=self.event, list=self.form_list)
+		url = f"/backend/subscription/{sub.pk}/send_payment_link/"
+
+		# Unauthenticated
+		self.assertEqual(self.client.post(url, {}, format="json").status_code, 401)
+
+		# Regular user without permissions and not organizer
+		other_profile = _create_profile("other-org@esnpolimi.it")
+		other_user = _create_user(other_profile)
+		self.authenticate(other_user)
+		self.assertEqual(self.client.post(url, {}, format="json").status_code, 403)
+
+	@patch("events.views.requests.get")
+	def test_organizer_can_resend_existing_pending_link_multiple_times(self, mock_get):
+		org_profile = _create_profile("org-resend@esnpolimi.it")
+		org_user = _create_user(org_profile)
+		EventOrganizer.objects.create(profile=org_profile, event=self.event, is_lead=False)
+		self.authenticate(org_user)
+
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {"status": "PENDING", "amount": 30.0}
+
+		payer = self._create_valid_payer("resend-payer@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_active_1",
+			additional_data={"online_payment_link_email_sent": True},
+		)
+
+		url = f"/backend/subscription/{sub.pk}/send_payment_link/"
+		resp1 = self.client.post(url, {}, format="json")
+		resp2 = self.client.post(url, {}, format="json")
+
+		self.assertEqual(resp1.status_code, 200, resp1.data)
+		self.assertEqual(resp2.status_code, 200, resp2.data)
+		self.assertFalse(resp1.data["new_checkout_created"])
+		self.assertEqual(resp1.data["sumup_checkout_id"], "chk_active_1")
+		self.assertEqual(len(mail.outbox), 2)
+		self.assertIn(f"/event/{self.event.pk}/pay?subscriptionId={sub.pk}", mail.outbox[0].alternatives[0][0])
+
+	@patch("events.views.create_sumup_checkout", return_value=("chk_new_expired", None))
+	@patch("events.views.requests.get")
+	def test_regenerates_checkout_when_expired_or_failed_or_missing(self, mock_get, mock_create):
+		self.authenticate(self.board_user)
+		payer = self._create_valid_payer("expired-chk@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_old_expired",
+			additional_data={"payment_failed": True, "online_payment_link_email_sent": True},
+		)
+
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {"status": "EXPIRED", "amount": 30.0}
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertTrue(response.data["new_checkout_created"])
+		self.assertEqual(response.data["sumup_checkout_id"], "chk_new_expired")
+		mock_create.assert_called_once()
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_checkout_id, "chk_new_expired")
+		self.assertNotIn("payment_failed", sub.additional_data)
+		self.assertEqual(len(mail.outbox), 1)
+
+	@patch("events.views.create_sumup_checkout", return_value=("chk_new_past_valid_until", None))
+	@patch("events.views.requests.get")
+	def test_regenerates_checkout_when_valid_until_is_in_the_past(self, mock_get, mock_create):
+		self.authenticate(self.board_user)
+		payer = self._create_valid_payer("valid-until@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_past_ttl",
+		)
+
+		past_ts = (timezone.now() - timedelta(minutes=10)).isoformat()
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {
+			"status": "PENDING",
+			"amount": 30.0,
+			"valid_until": past_ts,
+		}
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertTrue(response.data["new_checkout_created"])
+		mock_create.assert_called_once()
+
+	@patch("events.views.requests.delete")
+	@patch("events.views.create_sumup_checkout", return_value=("chk_forced_new", None))
+	@patch("events.views.requests.get")
+	def test_force_new_replaces_active_pending_checkout(self, mock_get, mock_create, mock_delete):
+		self.authenticate(self.board_user)
+		payer = self._create_valid_payer("force-new@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_old_pending",
+		)
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {"status": "PENDING", "amount": 30.0}
+
+		response = self.client.post(
+			f"/backend/subscription/{sub.pk}/send_payment_link/",
+			{"force_new": True},
+			format="json",
+		)
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertTrue(response.data["new_checkout_created"])
+		self.assertEqual(response.data["sumup_checkout_id"], "chk_forced_new")
+		mock_delete.assert_called_once()
+		mock_create.assert_called_once()
+
+	@patch("events.views.create_sumup_checkout")
+	def test_rejects_already_paid_subscription_locally(self, mock_create):
+		self.authenticate(self.board_user)
+		account = _create_account("Cassa PayLink", user=self.board_user)
+		payer = self._create_valid_payer("already-paid@uni.it")
+		sub = Subscription.objects.create(profile=payer, event=self.event, list=self.main_list)
+		Transaction.objects.create(
+			subscription=sub, account=account, executor=self.board_user,
+			type=Transaction.TransactionType.SUBSCRIPTION, amount=20, description="Quota",
+		)
+		Transaction.objects.create(
+			subscription=sub, account=account, executor=self.board_user,
+			type=Transaction.TransactionType.CAUZIONE, amount=10, description="Cauzione",
+		)
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 400)
+		self.assertEqual(response.data["code"], "already_paid")
+		mock_create.assert_not_called()
+		self.assertEqual(len(mail.outbox), 0)
+
+	@patch("events.views.requests.get")
+	def test_reconciles_remote_paid_checkout_and_does_not_send_link(self, mock_get):
+		self.authenticate(self.board_user)
+		_create_account("SumUp", user=self.board_user)
+		payer = self._create_valid_payer("remote-paid@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_remote_paid",
+		)
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {
+			"status": "PAID",
+			"transactions": [{"id": "tx_remote_1", "status": "SUCCESSFUL"}],
+		}
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 400)
+		self.assertTrue(response.data["already_paid"])
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_transaction_id, "tx_remote_1")
+		self.assertTrue(Transaction.objects.filter(subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION).exists())
+		# Payment confirmation email is sent on reconciliation, NOT a payment link email
+		self.assertEqual(len(mail.outbox), 1)
+		self.assertIn("Payment confirmed", mail.outbox[0].subject)
+		self.assertNotIn("Online payment link", mail.outbox[0].subject)
+
+	@patch("events.views.create_sumup_checkout", return_value=("chk_partial_dep", None))
+	def test_partial_cash_payment_charges_remaining_amount_only(self, mock_create):
+		self.authenticate(self.board_user)
+		cash = _create_account("Cassa Partial", user=self.board_user)
+		sumup = _create_account("SumUp", user=self.board_user)
+		payer = self._create_valid_payer("partial-payer@uni.it")
+		sub = Subscription.objects.create(profile=payer, event=self.event, list=self.main_list)
+		Transaction.objects.create(
+			subscription=sub, account=cash, executor=self.board_user,
+			type=Transaction.TransactionType.SUBSCRIPTION, amount=20, description="Quota Cash",
+		)
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		# Only remaining deposit (10 EUR) should be requested
+		mock_create.assert_called_once()
+		_, amount_arg = mock_create.call_args[0][0], mock_create.call_args[0][1]
+		self.assertEqual(float(amount_arg), 10.0)
+		self.assertIn("10", mail.outbox[0].alternatives[0][0])
+
+		# Ensure SumUp reconciliation keeps the Cash quota transaction intact
+		event_views._ensure_sumup_transactions(sub)
+		quota_tx = Transaction.objects.get(subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION)
+		dep_tx = Transaction.objects.get(subscription=sub, type=Transaction.TransactionType.CAUZIONE)
+		self.assertEqual(quota_tx.account_id, cash.pk)
+		self.assertEqual(dep_tx.account_id, sumup.pk)
+
+	def test_blocks_when_online_payment_disabled_or_esncard_expired_or_sold_out(self):
+		self.authenticate(self.board_user)
+
+		# Online payment disabled
+		off_event = _create_event(name="No Online", allow_online_payment=False, cost=10)
+		off_list = _create_event_list(off_event)
+		sub_off = Subscription.objects.create(profile=self._create_valid_payer("off@uni.it"), event=off_event, list=off_list)
+		res_off = self.client.post(f"/backend/subscription/{sub_off.pk}/send_payment_link/", {}, format="json")
+		self.assertEqual(res_off.status_code, 400)
+		self.assertEqual(res_off.data["code"], "online_payment_disabled")
+
+		# Expired ESNcard
+		exp_prof = _create_profile("exp-link@uni.it", is_esner=False)
+		card = ESNcard.objects.create(profile=exp_prof, number="EXP-LINK-1")
+		ESNcard.objects.filter(pk=card.pk).update(created_at=timezone.now() - timedelta(days=800))
+		sub_exp = Subscription.objects.create(profile=exp_prof, event=self.event, list=self.form_list)
+		res_exp = self.client.post(f"/backend/subscription/{sub_exp.pk}/send_payment_link/", {}, format="json")
+		self.assertEqual(res_exp.status_code, 400)
+		self.assertEqual(res_exp.data["code"], "esncard_expired")
+
+		# Sold out lists when subscriber is in Form List
+		sold_event = _create_event(name="Sold Out", allow_online_payment=True, cost=10)
+		ml = _create_event_list(sold_event, name="Main List", capacity=1, is_main_list=True)
+		wl = _create_event_list(sold_event, name="Waiting List", capacity=1, is_main_list=False, is_waiting_list=True)
+		fl = _create_event_list(sold_event, name="Form List", capacity=10, is_main_list=False, is_waiting_list=False)
+		Subscription.objects.create(profile=_create_profile("ml1@uni.it"), event=sold_event, list=ml)
+		Subscription.objects.create(profile=_create_profile("wl1@uni.it"), event=sold_event, list=wl)
+		sub_sold = Subscription.objects.create(profile=self._create_valid_payer("sold@uni.it"), event=sold_event, list=fl)
+		res_sold = self.client.post(f"/backend/subscription/{sub_sold.pk}/send_payment_link/", {}, format="json")
+		self.assertEqual(res_sold.status_code, 400)
+		self.assertEqual(res_sold.data["code"], "sold_out")
+
+	@patch("events.views.create_sumup_checkout", return_value=("chk_batch_new", None))
+	@patch("events.views.requests.get")
+	def test_batch_send_payment_links(self, mock_get, mock_create):
+		self.authenticate(self.board_user)
+		account = _create_account("Cassa Batch", user=self.board_user)
+
+		sub_pending = Subscription.objects.create(
+			profile=self._create_valid_payer("b1@uni.it"),
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_b1",
+			additional_data={"online_payment_link_email_sent": True},
+		)
+		sub_expired = Subscription.objects.create(
+			profile=self._create_valid_payer("b2@uni.it"),
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_b2_exp",
+		)
+		sub_paid = Subscription.objects.create(
+			profile=self._create_valid_payer("b3@uni.it"),
+			event=self.event,
+			list=self.main_list,
+		)
+		Transaction.objects.create(
+			subscription=sub_paid, account=account, executor=self.board_user,
+			type=Transaction.TransactionType.SUBSCRIPTION, amount=20, description="Q",
+		)
+		Transaction.objects.create(
+			subscription=sub_paid, account=account, executor=self.board_user,
+			type=Transaction.TransactionType.CAUZIONE, amount=10, description="D",
+		)
+		sub_no_email = Subscription.objects.create(
+			external_name="Mario Esterno",
+			event=self.event,
+			list=self.main_list,
+		)
+
+		def _get_side_effect(url, **kwargs):
+			resp = unittest.mock.MagicMock()
+			resp.status_code = 200
+			if "chk_b1" in url:
+				resp.json.return_value = {"status": "PENDING", "amount": 30.0}
+			else:
+				resp.json.return_value = {"status": "EXPIRED", "amount": 30.0}
+			return resp
+
+		mock_get.side_effect = _get_side_effect
+
+		response = self.client.post("/backend/send-payment-links/", {
+			"subscriptionIds": [sub_pending.pk, sub_expired.pk, sub_paid.pk, sub_no_email.pk],
+		}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertEqual(response.data["sent_count"], 2)
+		self.assertEqual(response.data["new_checkout_count"], 1)
+		self.assertEqual(response.data["skipped_count"], 1)
+		self.assertEqual(response.data["failed_count"], 1)
+		self.assertEqual(len(mail.outbox), 2)
+		mock_create.assert_called_once()
