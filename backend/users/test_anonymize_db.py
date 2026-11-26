@@ -32,13 +32,22 @@ _AUDIT_TEMP_DIR = tempfile.mkdtemp(prefix="esn_test_audit_")
 
 @override_settings(DB_AUDIT_LOG_FILE=os.path.join(_AUDIT_TEMP_DIR, "db_audit.log"))
 class AnonymizeDbCommandTests(TransactionTestCase):
-    @classmethod
-    def tearDownClass(cls):
+    @staticmethod
+    def _reset_audit_logger():
         audit_logger = logging.getLogger("db_audit")
         for handler in list(audit_logger.handlers):
             handler.close()
             audit_logger.removeHandler(handler)
         audit_logger._db_audit_configured = False
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._reset_audit_logger()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._reset_audit_logger()
         shutil.rmtree(_AUDIT_TEMP_DIR, ignore_errors=True)
         super().tearDownClass()
     def setUp(self):
