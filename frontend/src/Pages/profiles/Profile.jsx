@@ -973,16 +973,18 @@ export default function Profile() {
         <Box>
             <Sidebar/>
             {loading ? <Loader/> : (
-                    <Box sx={{mx: {xs: 2, sm: '5%'}}}>
+                    <Box component="main" sx={{mx: {xs: 2, sm: '5%'}}}>
                         <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
                             <IconButton
+                                aria-label="Torna alla lista profili"
                                 onClick={() => navigate(`/profiles/${profileType === 'ESNer' ? 'esners/' : 'erasmus/'}`)}
                                 sx={{mr: {xs: 1, sm: 2}}}>
                                 <ArrowBackIcon/>
                             </IconButton>
-                            <Typography variant="h4">Profilo {profileType}</Typography>
+                            <Typography variant="h4" component="h1">Profilo {profileType}</Typography>
                             <Box sx={{flexGrow: 1}}/>
                             <IconButton onClick={refreshProfileData}
+                                        aria-label="Aggiorna profilo"
                                         title="Aggiorna"
                                         disabled={saving}>
                                 <RefreshIcon/>

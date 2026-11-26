@@ -168,7 +168,7 @@ export default function Home() {
         : groupname;
 
     return (
-        <Box sx={{
+        <Box component="main" sx={{
             minHeight: "100vh",
             background: "#f9f9fb",
             pb: 2,
@@ -238,7 +238,7 @@ export default function Home() {
                          borderRadius: "8px",
                      }}
                 />
-                <Typography variant="h4" sx={{fontWeight: 700, color: "#2d3a4b", mt: 1}}>
+                <Typography variant="h4" component="h1" sx={{fontWeight: 700, color: "#2d3a4b", mt: 1}}>
                     Sistema di Gestione
                 </Typography>
                 <Typography variant="h5" sx={{fontWeight: 500, color: "#2d3a4b", mt: 1, mb: 2, wordBreak: "break-word"}}>
@@ -325,7 +325,7 @@ export default function Home() {
                                                 </a>
                                             )}
                                             {link.description && (
-                                                <Typography variant="body2" sx={{color: "#607d8b", mt: 0.5}}>
+                                                <Typography variant="body2" sx={{color: "#455a64", mt: 0.5}}>
                                                     {link.description}
                                                 </Typography>
                                             )}
@@ -350,10 +350,10 @@ export default function Home() {
                             minWidth: 0,
                             width: "100%",
                         }}>
-                        <Typography variant="subtitle1" sx={{fontWeight: 700, color: "#2d3a4b", mb: 1}}>
+                        <Typography variant="subtitle1" component="h2" sx={{fontWeight: 700, color: "#2d3a4b", mb: 1}}>
                             ISTRUZIONI RESPONSABILI UFFICIO
                         </Typography>
-                        <Typography variant="body2" sx={{color: "#607d8b", mb: 1}}>
+                        <Typography variant="body2" sx={{color: "#455a64", mb: 1}}>
                             PER APRIRE E CHIUDERE UFFICIO
                         </Typography>
                         <Box sx={{display: "flex", flexDirection: "column", gap: 1, width: "100%"}}>
@@ -366,7 +366,7 @@ export default function Home() {
                                 py: 0.5,
                             }}>
                                 <Typography style={{
-                                    color: "#607d8b",
+                                    color: "#455a64",
                                     fontWeight: 600,
                                     fontSize: "1rem",
                                 }}>
@@ -382,7 +382,7 @@ export default function Home() {
                                 py: 0.5,
                             }}>
                                 <Typography style={{
-                                    color: "#607d8b",
+                                    color: "#455a64",
                                     fontWeight: 600,
                                     fontSize: "1rem",
                                 }}>
@@ -398,7 +398,7 @@ export default function Home() {
                                 py: 0.5,
                             }}>
                                 <Typography style={{
-                                    color: "#607d8b",
+                                    color: "#455a64",
                                     fontWeight: 600,
                                     fontSize: "1rem",
                                 }}>
@@ -431,12 +431,13 @@ export default function Home() {
                            width: "100%",
                        }}>
                     <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between"}}>
-                        <Typography variant="h5" sx={{fontWeight: 600}}>Casse</Typography>
+                        <Typography variant="h5" component="h2" sx={{fontWeight: 600}}>Casse</Typography>
                         <Box>
                             <IconButton
                                 variant="outlined"
                                 color="primary"
                                 size="small"
+                                aria-label="Aggiorna casse"
                                 onClick={fetchAccounts}
                                 disabled={casseLoading}
                                 sx={{mr: 1}}>
@@ -447,6 +448,7 @@ export default function Home() {
                                     variant="outlined"
                                     color="primary"
                                     size="small"
+                                    aria-label={showAccountDetails ? "Nascondi Importi" : "Mostra Importi"}
                                     onClick={() => setShowAccountDetails(v => !v)}
                                     sx={{mr: 1}}
                                     title={showAccountDetails ? "Nascondi Importi" : "Mostra Importi"}>
@@ -532,6 +534,7 @@ export default function Home() {
                                             <IconButton
                                                 color={account.status === "closed" ? "success" : "error"}
                                                 size="small"
+                                                aria-label={`${account.status === "closed" ? "Apri" : "Chiudi"} cassa ${account.name}`}
                                                 onClick={() => handleAction(account, account.status === "closed" ? "open" : "close")}
                                                 sx={{minWidth: 40}}
                                                 disabled={(isActive || (isAspirante && canManageCasse)) && account.name === "SumUp"}
@@ -542,6 +545,7 @@ export default function Home() {
                                             <IconButton
                                                 color="primary"
                                                 size="small"
+                                                aria-label={`Deposita o preleva in ${account.name}`}
                                                 onClick={() => openTransactionModal(account)}
                                                 sx={{minWidth: 40}}
                                                 disabled={!((isBoard || isActive || (isAspirante && canManageCasse)) && account.status === "open")}
@@ -552,6 +556,7 @@ export default function Home() {
                                             <IconButton
                                                 color="warning"
                                                 size="small"
+                                                aria-label={`Lista movimenti ultime 24h di ${account.name}`}
                                                 sx={{minWidth: 40}}
                                                 disabled={!((isBoard || ((isActive || (isAspirante && canManageCasse)) && account.name !== "SumUp")))}
                                                 title="Lista Movimenti (ultime 24h)"

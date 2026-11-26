@@ -38,17 +38,25 @@ export default function EventWhatsApp() {
     }, [subscriptionId, token]);
 
     return (
-        <Container maxWidth="sm">
+        <Container component="main" maxWidth="sm">
             <Box sx={{mt: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 2}}>
-                <WhatsAppIcon sx={{fontSize: 48, color: '#25D366'}}/>
-                {status === 'loading' && <CircularProgress/>}
+                <WhatsAppIcon aria-hidden="true" sx={{fontSize: 48, color: '#0e7a3d'}}/>
+                <Typography variant="h4" component="h1" className="sr-only">
+                    Event WhatsApp Group
+                </Typography>
+                {status === 'loading' && (
+                    <Box role="status" aria-live="polite" sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1}}>
+                        <CircularProgress aria-label="Loading WhatsApp group link"/>
+                        <Typography variant="body2" color="text.secondary">Checking WhatsApp group link...</Typography>
+                    </Box>
+                )}
                 {status === 'ready' && (
-                    <>
+                    <Box role="status" aria-live="polite" sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2}}>
                         <Typography>Opening WhatsApp...</Typography>
-                        <Button variant="contained" href={link} sx={{bgcolor: '#25D366', '&:hover': {bgcolor: '#1ebe5b'}}}>
+                        <Button variant="contained" href={link} sx={{bgcolor: '#0e7a3d', color: '#ffffff', '&:hover': {bgcolor: '#0a5e2e'}}}>
                             Open the group
                         </Button>
-                    </>
+                    </Box>
                 )}
                 {status === 'unavailable' && (
                     <Alert severity="info" sx={{width: '100%'}}>

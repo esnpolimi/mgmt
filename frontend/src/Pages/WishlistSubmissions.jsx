@@ -116,11 +116,11 @@ export default function WishlistSubmissions() {
         }),
     });
 
-    return <Box>
+    return <Box component="main">
         <Sidebar/>
         <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 6}}>
             <Box sx={{display: 'flex', alignItems: 'center', gap: 0.5, mb: 3}}>
-                <Typography variant="h4">Wishlist</Typography>
+                <Typography variant="h4" component="h1">Wishlist</Typography>
                 <Tooltip title="Fai doppio click sul campo Stato per modificarlo">
                     <IconButton size="small" aria-label="Informazioni modifica stato">
                         <InfoOutlinedIcon/>

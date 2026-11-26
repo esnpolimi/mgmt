@@ -97,6 +97,11 @@ Methodology note:
 3. Strengthen webhook idempotency tests with duplicate/out-of-order events.
 4. Add automated E2E smoke tests in release gate.
 
+### 5.1 Frontend Regression Tests (`node --test`)
+
+- `frontend/src/Pages/Wishlist.test.cjs`: duplicate POST guard, error retry, and success rendering for `/wishlist`.
+- `frontend/src/accessibility.test.cjs`: WCAG 2.1/2.2 AA regression checks (`StatusBanner` polite live region, `ReceiptFileUpload` keyboard `Enter`/`Space` trigger, `WhatsAppGroupCard` contrast and QR label, `LogoutButton` `aria-label`, `ErasmusForm` `document-type-label` and `tel` input checks).
+
 ## 6. Execution Commands
 
 Full execution:

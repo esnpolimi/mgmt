@@ -205,8 +205,8 @@ export default function EventPayment() {
     }, [status, checkoutId, subscriptionId, assignedList, id, navigate, accessToken]);
 
     return (
-        <Container maxWidth="sm" sx={{mt: {xs: 4, sm: 8}, mb: 4}}>
-            <Typography variant="h4" align="center" gutterBottom>
+        <Container component="main" maxWidth="sm" sx={{mt: {xs: 4, sm: 8}, mb: 4}}>
+            <Typography variant="h4" component="h1" align="center" gutterBottom>
                 {IS_DEVELOPMENT ? 'Ambiente di testing - Sandbox' : 'Event Payment'}
             </Typography>
             {IS_DEVELOPMENT && (
@@ -219,19 +219,19 @@ export default function EventPayment() {
                 </Alert>
             )}
             {status === 'init' && (
-                <Box sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2}}>
-                    <CircularProgress />
+                <Box role="status" aria-live="polite" sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, mt: 3}}>
+                    <CircularProgress aria-label="Preparing payment"/>
                     <Typography>{message}</Typography>
                 </Box>
             )}
             {status === 'widget' && (
-                <Box sx={{mt: 2}}>
+                <Box sx={{mt: 2}} aria-label="Card payment form">
                     <div id="sumup-card"></div>
                 </Box>
             )}
             {status === 'processing' && (
-                <Box sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2}}>
-                    <CircularProgress />
+                <Box role="status" aria-live="polite" sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, mt: 3}}>
+                    <CircularProgress aria-label="Processing payment"/>
                     <Typography>{message}</Typography>
                 </Box>
             )}

@@ -381,12 +381,13 @@ export default function EventsList() {
                 onClose={handleCloseEventModal}
                 isEdit={false}
             />}
-            <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
                 <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
-                    <EventIcon sx={{mr: 2}}/>
-                    <Typography variant="h4">Lista Eventi</Typography>
+                    <EventIcon aria-hidden="true" sx={{mr: 2}}/>
+                    <Typography variant="h4" component="h1">Lista Eventi</Typography>
                     <Box sx={{flexGrow: 1}}/>
                     <IconButton onClick={refreshData}
+                                aria-label="Aggiorna lista eventi"
                                 title="Aggiorna"
                                 disabled={localLoading}>
                         <RefreshIcon/>

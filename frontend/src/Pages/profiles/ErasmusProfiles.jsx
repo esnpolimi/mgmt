@@ -186,12 +186,13 @@ export default function ErasmusProfiles() {
     return (
         <Box>
             <Sidebar/>
-            <Box sx={{mx: {xs: 2, sm: '5%'}}}>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}}}>
                 <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
-                    <SnowboardingIcon sx={{marginRight: '10px'}}/>
-                    <Typography variant="h4">Profili Erasmus</Typography>
+                    <SnowboardingIcon aria-hidden="true" sx={{marginRight: '10px'}}/>
+                    <Typography variant="h4" component="h1">Profili Erasmus</Typography>
                     <Box sx={{flexGrow: 1}}/>
                     <IconButton
+                        aria-label="Aggiorna profili Erasmus"
                         onClick={() => profilesListRef.current?.refreshData()}
                         title="Aggiorna">
                         <RefreshIcon/>

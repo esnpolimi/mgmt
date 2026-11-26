@@ -293,14 +293,15 @@ export default function ReimbursementRequestsList() {
     return (
         <Box>
             <Sidebar/>
-            <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
                 <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
-                    <IconButton onClick={() => navigate(-1)} sx={{mr: {xs: 1, sm: 2}}}><ArrowBackIcon/></IconButton>
-                    <Typography variant="h4" sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', flex: 1, minWidth: 0}}>
-                        <ReceiptLongIcon sx={{mr: {xs: 1, sm: 2}}}/>
+                    <IconButton aria-label="Torna indietro" onClick={() => navigate(-1)} sx={{mr: {xs: 1, sm: 2}}}><ArrowBackIcon/></IconButton>
+                    <Typography variant="h4" component="h1" sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', flex: 1, minWidth: 0}}>
+                        <ReceiptLongIcon aria-hidden="true" sx={{mr: {xs: 1, sm: 2}}}/>
                         Richieste di Rimborso
                     </Typography>
                     <IconButton onClick={refreshRequestsData}
+                                aria-label="Aggiorna richieste di rimborso"
                                 title="Aggiorna"
                                 disabled={isLoading}>
                         <RefreshIcon/>

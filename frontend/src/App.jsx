@@ -1,4 +1,5 @@
-import {BrowserRouter as Router, Routes, Route} from 'react-router-dom';
+import {useEffect} from 'react';
+import {BrowserRouter as Router, Routes, Route, useLocation} from 'react-router-dom';
 import './App.css';
 import {AuthProvider, useAuth} from "./Context/AuthContext.jsx";
 import {SidebarProvider} from './Context/SidebarContext.jsx';
@@ -31,6 +32,61 @@ import WhatsAppForm from "./Pages/WhatsAppForm.jsx";
 import Wishlist from "./Pages/Wishlist.jsx";
 import WishlistSubmissions from "./Pages/WishlistSubmissions.jsx";
 
+const ROUTE_META = [
+    {pattern: /^\/erasmus_form\/?$/, title: 'International Student Registration - ESN Polimi', lang: 'en'},
+    {pattern: /^\/whatsapp\/?$/, title: 'WhatsApp Group Admission - ESN Polimi', lang: 'en'},
+    {pattern: /^\/wishlist\/?$/, title: 'ESN Wishlist - ESN Polimi', lang: 'en'},
+    {pattern: /^\/verify-email\//, title: 'Email Verification - ESN Polimi', lang: 'en'},
+    {pattern: /^\/event\/[^/]+\/formlogin\/?$/, title: 'Event Registration Login - ESN Polimi', lang: 'en'},
+    {pattern: /^\/event\/[^/]+\/form\/?$/, title: 'Event Registration Form - ESN Polimi', lang: 'en'},
+    {pattern: /^\/event\/[^/]+\/formresult\/?$/, title: 'Event Subscription Result - ESN Polimi', lang: 'en'},
+    {pattern: /^\/event\/[^/]+\/pay\/?$/, title: 'Event Payment - ESN Polimi', lang: 'en'},
+    {pattern: /^\/event\/[^/]+\/whatsapp\/?$/, title: 'Event WhatsApp Group - ESN Polimi', lang: 'en'},
+    {pattern: /^\/esner_form\/?$/, title: 'Registrazione ESNer - ESN Polimi', lang: 'it'},
+    {pattern: /^\/reset-password\//, title: 'Reimposta Password - ESN Polimi', lang: 'it'},
+    {pattern: /^\/login\/?$/, title: 'Login - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/$/, title: 'Home - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/profiles\/erasmus\/?$/, title: 'Profili Erasmus - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/profiles\/esners\/?$/, title: 'Profili ESNers - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/profile\//, title: 'Dettaglio Profilo - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/events\/?$/, title: 'Lista Eventi - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/event\//, title: 'Dettaglio Evento - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/treasury\/accounts_list\/?$/, title: 'Lista Casse - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/treasury\/transactions_list/, title: 'Lista Transazioni - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/treasury\/reimbursement_requests_list\/?$/, title: 'Richieste Rimborso - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/treasury\/?$/, title: 'Dashboard Tesoreria - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/content-manager\/?$/, title: 'Gestione Contenuti - ESN Polimi Management', lang: 'it'},
+    {pattern: /^\/wishlist-submissions\/?$/, title: 'Wishlist Submissions - ESN Polimi Management', lang: 'it'},
+];
+
+function getRouteMeta(pathname) {
+    return ROUTE_META.find((r) => r.pattern.test(pathname)) || {
+        title: 'ESN Polimi Management System',
+        lang: 'en',
+    };
+}
+
+function RouteAccessibility() {
+    const {pathname} = useLocation();
+    const meta = getRouteMeta(pathname);
+
+    useEffect(() => {
+        document.title = meta.title;
+        document.documentElement.lang = meta.lang;
+    }, [meta.title, meta.lang]);
+
+    return (
+        <>
+            <a href="#main-content" className="skip-link">
+                {meta.lang === 'en' ? 'Skip to main content' : 'Vai al contenuto principale'}
+            </a>
+            <div className="sr-only" aria-live="polite" aria-atomic="true">
+                {meta.title}
+            </div>
+        </>
+    );
+}
+
 /**
  * Inner shell rendered inside AuthProvider so that useMaintenanceNotification
  * can receive the current access token and recreate the SSE connection after
@@ -44,6 +100,8 @@ function AppShell() {
         <>
             <Router>
                 <UrlSanitizer />
+                <RouteAccessibility />
+                <div id="main-content" tabIndex={-1} style={{outline: 'none'}}>
                 <Routes>
                     <Route path="/verify-email/:uid/:token" element={<EmailVerification/>}/>
                     <Route path="/reset-password/:uid/:token" element={<ResetPassword/>}/>
@@ -71,6 +129,7 @@ function AppShell() {
                     <Route path='/treasury/reimbursement_requests_list' element={<ProtectedRoute><ReimbursementRequestsList/></ProtectedRoute>}/>
                     <Route path='/content-manager' element={<ProtectedRoute requiredPermission="manage_content"><ContentManager/></ProtectedRoute>}/>
                 </Routes>
+                </div>
             </Router>
             {notification && (
                 <MaintenanceBanner message={notification.message} onClose={dismiss}/>

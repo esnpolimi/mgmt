@@ -24,7 +24,7 @@ export default function EmailVerification() {
     }, [uid, token]);
 
     return (
-        <Container maxWidth="sm">
+        <Container component="main" maxWidth="sm">
             <Box
                 sx={{
                     mt: {xs: 4, sm: 8},

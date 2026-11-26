@@ -150,12 +150,13 @@ export default function ESNersProfiles() {
     return (
         <Box>
             <Sidebar/>
-            <Box sx={{mx: {xs: 2, sm: '5%'}}}>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}}}>
                 <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
-                    <BabyChangingStationIcon sx={{marginRight: '10px'}}/>
-                    <Typography variant="h4">Profili ESNers</Typography>
+                    <BabyChangingStationIcon aria-hidden="true" sx={{marginRight: '10px'}}/>
+                    <Typography variant="h4" component="h1">Profili ESNers</Typography>
                     <Box sx={{flexGrow: 1}}/>
                     <IconButton
+                        aria-label="Aggiorna profili ESNers"
                         onClick={() => profilesListRef.current?.refreshData()}
                         title="Aggiorna">
                         <RefreshIcon/>

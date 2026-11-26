@@ -190,7 +190,7 @@ const CopyHeadersButton = memo(function CopyHeadersButton() {
 
     return (
         <Box sx={{display: 'flex', alignItems: 'center'}}>
-            <IconButton size="small" onClick={handleCopyHeaders} title="Copia nomi colonne (Excel)">
+            <IconButton size="small" onClick={handleCopyHeaders} aria-label="Copia nomi colonne (Excel)" title="Copia nomi colonne (Excel)">
                 {copiedHead ? <CheckIcon fontSize="inherit" color="success"/> : <ContentCopyIcon fontSize="inherit"/>}
             </IconButton>
             {copiedHead && (
@@ -221,7 +221,7 @@ const CopyRowButton = memo(function CopyRowButton({row}) {
 
     return (
         <Box sx={{display: 'flex', alignItems: 'center'}}>
-            <IconButton size="small" onClick={handleCopy} title="Copia riga (Excel)">
+            <IconButton size="small" onClick={handleCopy} aria-label="Copia riga (Excel)" title="Copia riga (Excel)">
                 {copied ? <CheckIcon fontSize="inherit" color="success"/> : <ContentCopyIcon fontSize="inherit"/>}
             </IconButton>
             {copied && (
@@ -427,7 +427,7 @@ export default memo(function EventListAccordions({
                     const val = sub.form_data?.[field.name];
                     return renderDynamicFieldValue(field.type, val);
                 },
-                muiTableHeadCellProps: {sx: {color: 'orange'}}
+                muiTableHeadCellProps: {sx: {color: '#b25000'}}
             })) : [];
 
             // Form notes (orange)
@@ -436,7 +436,7 @@ export default memo(function EventListAccordions({
                 header: 'Note Form',
                 size: 50,
                 Cell: ({row}) => row.original.form_notes || '',
-                muiTableHeadCellProps: {sx: {color: 'orange'}}
+                muiTableHeadCellProps: {sx: {color: '#b25000'}}
             } : null;
 
             // Additional fields (keep magenta / purple)
@@ -1091,10 +1091,13 @@ export default memo(function EventListAccordions({
                             </>
                         )}
                     </Box>
-                    <IconButton onClick={(e) => {
-                        e.stopPropagation();
-                        toggleCollapse(listId);
-                    }}>
+                    <IconButton
+                        aria-label={`${expandedAccordion.includes(listId) ? 'Comprimi' : 'Espandi'} lista ${listName}`}
+                        aria-expanded={expandedAccordion.includes(listId)}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCollapse(listId);
+                        }}>
                         {expandedAccordion.includes(listId) ? <ExpandLessIcon/> : <ExpandMoreIcon/>}
                     </IconButton>
                 </Box>

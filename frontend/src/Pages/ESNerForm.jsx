@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {Box, Button, FormControl, InputLabel, MenuItem, Select, TextField, Typography, Grid} from '@mui/material';
+import React, {useRef, useState} from 'react';
+import {Box, Button, FormControl, FormHelperText, InputLabel, MenuItem, Select, TextField, Typography, Grid} from '@mui/material';
 import {LocalizationProvider, DatePicker} from '@mui/x-date-pickers';
 import {AdapterDayjs} from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
@@ -24,6 +24,7 @@ export default function ESNerForm() {
     const [sameWAasPhone, setSameWAasPhone] = React.useState(true);
     const [statusMessage, setStatusMessage] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const bannerRef = useRef(null);
     const [capsLockActive, setCapsLockActive] = useState({password: false, password_confirm: false});
     const names = profileDisplayNames;
     const enforcedDomain = '@esnpolimi.it';
@@ -233,6 +234,7 @@ export default function ESNerForm() {
             top: 0,
             behavior: 'smooth'
         });
+        window.setTimeout(() => bannerRef.current?.focus(), 0);
     }
 
     const formatDateString = (date) => {
@@ -357,7 +359,8 @@ export default function ESNerForm() {
 
     if (isSubmitted) {
         return (
-            <Box display="flex"
+            <Box component="main"
+                 display="flex"
                  flexDirection="column"
                  alignItems="center"
                  justifyContent="center"
@@ -365,8 +368,8 @@ export default function ESNerForm() {
                  px={{xs: 2, sm: 4}}
                  py={4}
                  bgcolor="#fff">
-                <CheckCircleOutlineIcon style={{fontSize: 100, color: green[500]}}/>
-                <Typography variant="h4" align="center" gutterBottom>
+                <CheckCircleOutlineIcon aria-hidden="true" style={{fontSize: 100, color: green[500]}}/>
+                <Typography variant="h4" component="h1" align="center" gutterBottom>
                     La tua richiesta di registrazione è stata inviata con successo!
                 </Typography>
                 <Typography variant="subtitle1" align="center">
@@ -384,8 +387,8 @@ export default function ESNerForm() {
     }
 
     return (
-        <Box component="form" noValidate sx={{maxWidth: 800, margin: 'auto', mt: {xs: 3, sm: 5}, mb: 5, px: {xs: 2, sm: 4}}}
-             onSubmit={handleSubmit}>
+        <Box component="main" sx={{maxWidth: 800, margin: 'auto', mt: {xs: 3, sm: 5}, mb: 5, px: {xs: 2, sm: 4}}}>
+        <Box component="form" noValidate onSubmit={handleSubmit}>
             <img
                 src={logo}
                 alt='ESN Polimi Logo'
@@ -399,11 +402,11 @@ export default function ESNerForm() {
                     marginRight: 'auto'
                 }}
             />
-            <Typography variant="h4" align="center" gutterBottom mb={{xs: 3, sm: 5}}>Registrazione ESN Polimi - ESNer</Typography>
+            <Typography variant="h4" component="h1" align="center" gutterBottom mb={{xs: 3, sm: 5}}>Registrazione ESN Polimi - ESNer</Typography>
 
-            {statusMessage && (<StatusBanner message={statusMessage.message} state={statusMessage.state}/>)}
+            {statusMessage && (<StatusBanner bannerRef={bannerRef} message={statusMessage.message} state={statusMessage.state}/>)}
 
-            <Typography variant="h5" align="center" gutterBottom sx={{my: 3}}>Informazioni Personali</Typography>
+            <Typography variant="h5" component="h2" align="center" gutterBottom sx={{my: 3}}>Informazioni Personali</Typography>
             <Typography
                 variant="caption"
                 align="right"
@@ -417,6 +420,7 @@ export default function ESNerForm() {
                         label={names.name}
                         variant="outlined"
                         name="name"
+                        autoComplete="given-name"
                         value={formData.name}
                         onChange={handleChange}
                         fullWidth
@@ -429,6 +433,7 @@ export default function ESNerForm() {
                         label={names.surname}
                         variant="outlined"
                         name="surname"
+                        autoComplete="family-name"
                         value={formData.surname}
                         onChange={handleChange}
                         fullWidth
@@ -444,7 +449,14 @@ export default function ESNerForm() {
                             onChange={(date) => handleDateChange('birthdate', date)}
                             maxDate={dayjs()}
                             required
-                            slotProps={{textField: {fullWidth: true, variant: 'outlined'}}}/>
+                            slotProps={{
+                                textField: {
+                                    fullWidth: true,
+                                    variant: 'outlined',
+                                    error: formErrors.birthdate[0],
+                                    helperText: formErrors.birthdate[1]
+                                }
+                            }}/>
                     </LocalizationProvider>
                 </Grid>
                 <Grid size={{xs: 12, sm: 6}}>
@@ -453,6 +465,7 @@ export default function ESNerForm() {
                         variant="outlined"
                         name="email"
                         type="email"
+                        autoComplete="email"
                         value={formData.email}
                         onChange={handleChange}
                         fullWidth
@@ -466,22 +479,23 @@ export default function ESNerForm() {
                         variant="outlined"
                         name="email_confirm"
                         type="email"
+                        autoComplete="email"
                         value={formData.email_confirm}
                         onChange={handleChange}
                         fullWidth
                         required
                         error={formErrors.email_confirm[0]}
                         helperText={formErrors.email_confirm[1]}/>
-                    <Box sx={{mt: 1}}>
+                    <Box sx={{mt: 1}} aria-live="polite">
                         {formData.email_confirm && (
                             <Typography variant="caption" sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                color: formData.email === formData.email_confirm ? 'green' : 'grey'
+                                color: formData.email === formData.email_confirm ? 'success.main' : 'text.secondary'
                             }}>
                                 {formData.email === formData.email_confirm
-                                    ? <CheckIcon fontSize="small" sx={{mr: 0.5}}/>
-                                    : <CloseIcon fontSize="small" sx={{mr: 0.5}}/>
+                                    ? <CheckIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
+                                    : <CloseIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
                                 }
                                 {formData.email === formData.email_confirm
                                     ? "Le due email coincidono"
@@ -496,6 +510,7 @@ export default function ESNerForm() {
                         label="Password"
                         variant="outlined"
                         name="password"
+                        autoComplete="new-password"
                         value={formData.password}
                         onChange={handleChange}
                         onKeyDown={handlePasswordKeyDown('password')}
@@ -506,8 +521,8 @@ export default function ESNerForm() {
                         helperText={formErrors.password[1]}/>
                     {/* Caps Lock warning */}
                     {capsLockActive.password && (
-                        <Box sx={{display: 'flex', alignItems: 'center', color: 'orange', mt: 0.5}}>
-                            <WarningAmberIcon fontSize="small" sx={{mr: 0.5}}/>
+                        <Box role="alert" sx={{display: 'flex', alignItems: 'center', color: '#9a4d00', mt: 0.5}}>
+                            <WarningAmberIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
                             <Typography variant="caption">Attenzione: il tasto Bloc Maiusc è attivo</Typography>
                         </Box>
                     )}
@@ -520,13 +535,13 @@ export default function ESNerForm() {
                                 const passed = req.test(formData.password);
                                 return (
                                     <li key={idx} style={{
-                                        color: passed ? 'green' : 'grey',
+                                        color: passed ? '#2e7d32' : '#595959',
                                         display: 'flex',
                                         alignItems: 'center',
-                                        mb: 2
+                                        marginBottom: 4
                                     }}>
-                                        {passed ? <CheckIcon fontSize="small" sx={{mr: 0.5}}/> :
-                                            <CloseIcon fontSize="small" sx={{mr: 0.5}}/>}
+                                        {passed ? <CheckIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/> :
+                                            <CloseIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>}
                                         <span>{req.label}</span>
                                     </li>
                                 );
@@ -540,6 +555,7 @@ export default function ESNerForm() {
                         label="Conferma Password"
                         variant="outlined"
                         name="password_confirm"
+                        autoComplete="new-password"
                         value={formData.password_confirm}
                         onChange={handleChange}
                         onKeyDown={handlePasswordKeyDown('password_confirm')}
@@ -549,21 +565,21 @@ export default function ESNerForm() {
                         error={formErrors.password_confirm[0]}
                         helperText={formErrors.password_confirm[1]}/>
                     {capsLockActive.password_confirm && (
-                        <Box sx={{display: 'flex', alignItems: 'center', color: 'orange', mt: 0.5}}>
-                            <WarningAmberIcon fontSize="small" sx={{mr: 0.5}}/>
+                        <Box role="alert" sx={{display: 'flex', alignItems: 'center', color: '#9a4d00', mt: 0.5}}>
+                            <WarningAmberIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
                             <Typography variant="caption">Attenzione: il tasto Bloc Maiusc è attivo</Typography>
                         </Box>
                     )}
-                    <Box sx={{mt: 1}}>
+                    <Box sx={{mt: 1}} aria-live="polite">
                         {formData.password_confirm && (
                             <Typography variant="caption" sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                color: formData.password === formData.password_confirm ? 'green' : 'grey'
+                                color: formData.password === formData.password_confirm ? 'success.main' : 'text.secondary'
                             }}>
                                 {formData.password === formData.password_confirm
-                                    ? <CheckIcon fontSize="small" sx={{mr: 0.5}}/>
-                                    : <CloseIcon fontSize="small" sx={{mr: 0.5}}/>
+                                    ? <CheckIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
+                                    : <CloseIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
                                 }
                                 {formData.password === formData.password_confirm
                                     ? "Le password corrispondono"
@@ -573,21 +589,21 @@ export default function ESNerForm() {
                     </Box>
                 </Grid>
                 <Grid size={{xs: 12, sm: 6}}>
-                    <FormControl fullWidth required>
+                    <FormControl fullWidth required error={formErrors.country[0]}>
                         <InputLabel id="country-label">{names.country}</InputLabel>
                         <Select variant="outlined"
                                 labelId="country-label"
                                 name="country"
                                 value={formData.country}
                                 onChange={handleChange}
-                                label={names.country}
-                                error={formErrors.country[0]}>
+                                label={names.country}>
                             {countryCodes.map((country) => (
                                 <MenuItem key={country.code} value={country.code}>
                                     {country.name}
                                 </MenuItem>
                             ))}
                         </Select>
+                        {formErrors.country[0] && <FormHelperText>{formErrors.country[1]}</FormHelperText>}
                     </FormControl>
                 </Grid>
                 <Grid size={{xs: 12, sm: 6}}>
@@ -595,6 +611,7 @@ export default function ESNerForm() {
                         label={names.domicile}
                         variant="outlined"
                         name="domicile"
+                        autoComplete="street-address"
                         value={formData.domicile}
                         onChange={handleChange}
                         fullWidth
@@ -603,7 +620,7 @@ export default function ESNerForm() {
                         helperText={formErrors.domicile[1]}/>
                 </Grid>
                 <Grid size={{xs: 4, sm: 2}}>
-                    <FormControl fullWidth required>
+                    <FormControl fullWidth required error={formErrors.phone_prefix[0]}>
                         <InputLabel id="phone-prefix-label">{names.phone_prefix}</InputLabel>
                         <Select
                             variant="outlined"
@@ -614,14 +631,14 @@ export default function ESNerForm() {
                             value={formData.phone_prefix}
                             onChange={handleChange}
                             label={names.phone_prefix}
-                            renderValue={(value) => value}
-                            error={formErrors.phone_prefix[0]}>
+                            renderValue={(value) => value}>
                             {countryCodes.map((country) => (
                                 <MenuItem key={country.code} value={country.dial}>
                                     {country.dial} ({country.name})
                                 </MenuItem>
                             ))}
                         </Select>
+                        {formErrors.phone_prefix[0] && <FormHelperText>{formErrors.phone_prefix[1]}</FormHelperText>}
                     </FormControl>
                 </Grid>
                 <Grid size={{xs: 8, sm: 4}}>
@@ -629,7 +646,9 @@ export default function ESNerForm() {
                         label={names.phone_number}
                         variant="outlined"
                         name="phone_number"
-                        type="number"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel-national"
                         value={formData.phone_number}
                         onChange={handleChange}
                         fullWidth
@@ -651,7 +670,7 @@ export default function ESNerForm() {
                 </Grid>
                 {!sameWAasPhone && (<>
                     <Grid size={{xs: 4, sm: 2}}>
-                        <FormControl fullWidth required>
+                        <FormControl fullWidth required error={formErrors.whatsapp_prefix[0]}>
                             <InputLabel id="whatsapp-prefix-label">Prefisso</InputLabel>
                             <Select
                                 variant="outlined"
@@ -662,14 +681,14 @@ export default function ESNerForm() {
                                 onChange={handleChange}
                                 label="Prefisso"
                                 required
-                                renderValue={(value) => value}
-                                error={formErrors.whatsapp_prefix[0]}>
+                                renderValue={(value) => value}>
                                 {countryCodes.map((country) => (
                                     <MenuItem key={country.code} value={country.dial}>
                                         {country.dial} ({country.name})
                                     </MenuItem>
                                 ))}
                             </Select>
+                            {formErrors.whatsapp_prefix[0] && <FormHelperText>{formErrors.whatsapp_prefix[1]}</FormHelperText>}
                         </FormControl>
                     </Grid>
                     <Grid size={{xs: 8, sm: 4}}>
@@ -677,7 +696,9 @@ export default function ESNerForm() {
                             label="Numero Whatsapp"
                             variant="outlined"
                             name="whatsapp_number"
-                            type="number"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel-national"
                             value={formData.whatsapp_number}
                             onChange={handleChange}
                             fullWidth
@@ -688,11 +709,11 @@ export default function ESNerForm() {
                 </>)}
             </Grid>
 
-            <Typography variant="h5" align="center" gutterBottom my={4}>Informazioni Documento</Typography>
+            <Typography variant="h5" component="h2" align="center" gutterBottom my={4}>Informazioni Documento</Typography>
             <Grid container spacing={3}>
                 <Grid size={{xs: 12, sm: 4}}>
-                    <FormControl fullWidth required>
-                        <InputLabel id="idType-label">Tipo</InputLabel>
+                    <FormControl fullWidth required error={formErrors.document_type[0]}>
+                        <InputLabel id="document-type-label">Tipo</InputLabel>
                         <Select
                             variant="outlined"
                             labelId="document-type-label"
@@ -700,14 +721,14 @@ export default function ESNerForm() {
                             value={formData.document_type}
                             onChange={handleChange}
                             label="Tipo"
-                            required
-                            error={formErrors.document_type[0]}>
+                            required>
                             <MenuItem value="Passport">Passport</MenuItem>
                             <MenuItem value="ID Card">ID Card</MenuItem>
                             <MenuItem value="Driving License">Driving License</MenuItem>
                             <MenuItem value="Residency Permit">Residency Permit</MenuItem>
                             <MenuItem value="Other">Other</MenuItem>
                         </Select>
+                        {formErrors.document_type[0] && <FormHelperText>{formErrors.document_type[1]}</FormHelperText>}
                     </FormControl>
                 </Grid>
                 <Grid size={{xs: 12, sm: 4}}>
@@ -728,12 +749,19 @@ export default function ESNerForm() {
                             label="Data di Scadenza *"
                             value={formData.document_expiration}
                             onChange={(date) => handleDateChange('document_expiration', date)}
-                            slotProps={{textField: {fullWidth: true, variant: 'outlined'}}}/>
+                            slotProps={{
+                                textField: {
+                                    fullWidth: true,
+                                    variant: 'outlined',
+                                    error: formErrors.document_expiration[0],
+                                    helperText: formErrors.document_expiration[1]
+                                }
+                            }}/>
                     </LocalizationProvider>
                 </Grid>
             </Grid>
 
-            <Typography variant="h5" align="center" gutterBottom my={4}>Informazioni Studente</Typography>
+            <Typography variant="h5" component="h2" align="center" gutterBottom my={4}>Informazioni Studente</Typography>
             <Grid container spacing={3}>
                 <Grid size={{xs: 12, sm: 6}}>
                     <TextField
@@ -863,6 +891,7 @@ export default function ESNerForm() {
                 disabled={isLoading}>
                 {isLoading ? <CircularProgress size={24} color="inherit"/> : "Conferma Dati"}
             </Button>
+        </Box>
         </Box>
     );
 }

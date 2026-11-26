@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {Box, Button, FormControl, InputLabel, MenuItem, Select, TextField, Typography, Grid} from '@mui/material';
+import React, {useRef, useState} from 'react';
+import {Box, Button, FormControl, FormHelperText, InputLabel, MenuItem, Select, TextField, Typography, Grid} from '@mui/material';
 import {LocalizationProvider, DatePicker} from '@mui/x-date-pickers';
 import {AdapterDayjs} from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
@@ -24,6 +24,7 @@ export default function ErasmusForm() {
     const [sameWAasPhone, setSameWAasPhone] = React.useState(true);
     const [statusMessage, setStatusMessage] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const bannerRef = useRef(null);
 
     // Add checkbox state and error state
     const [checkboxes, setCheckboxes] = useState({
@@ -177,6 +178,7 @@ export default function ErasmusForm() {
             top: 0,
             behavior: 'smooth'
         });
+        window.setTimeout(() => bannerRef.current?.focus(), 0);
     }
 
     const formatDateString = (date) => {
@@ -360,7 +362,8 @@ export default function ErasmusForm() {
 
     if (isSubmitted) {
         return (
-            <Box display="flex"
+            <Box component="main"
+                 display="flex"
                  flexDirection="column"
                  alignItems="center"
                  justifyContent="center"
@@ -368,8 +371,8 @@ export default function ErasmusForm() {
                  px={{xs: 2, sm: 4}}
                  py={4}
                  bgcolor="#fff">
-                <CheckCircleOutlineIcon style={{fontSize: 100, color: green[500]}}/>
-                <Typography variant="h4" align="center" gutterBottom>
+                <CheckCircleOutlineIcon aria-hidden="true" style={{fontSize: 100, color: green[500]}}/>
+                <Typography variant="h4" component="h1" align="center" gutterBottom>
                     Your response has been sent.
                 </Typography>
                 <Typography variant="subtitle1" align="center">
@@ -383,8 +386,8 @@ export default function ErasmusForm() {
     }
 
     return (
-        <Box component="form" noValidate sx={{maxWidth: 800, margin: 'auto', mt: {xs: 3, sm: 5}, mb: 5, px: {xs: 2, sm: 4}}}
-             onSubmit={handleSubmit}>
+        <Box component="main" sx={{maxWidth: 800, margin: 'auto', mt: {xs: 3, sm: 5}, mb: 5, px: {xs: 2, sm: 4}}}>
+        <Box component="form" noValidate onSubmit={handleSubmit}>
             <img
                 src={logo}
                 alt='ESN Polimi Logo'
@@ -398,12 +401,12 @@ export default function ErasmusForm() {
                     marginRight: 'auto'
                 }}
             />
-            <Typography variant="h4" align="center" gutterBottom mb={{xs: 3, sm: 5}}>ESN Polimi Registration - International
+            <Typography variant="h4" component="h1" align="center" gutterBottom mb={{xs: 3, sm: 5}}>ESN Polimi Registration - International
                 Student</Typography>
 
-            {statusMessage && (<StatusBanner message={statusMessage.message} state={statusMessage.state}/>)}
+            {statusMessage && (<StatusBanner bannerRef={bannerRef} message={statusMessage.message} state={statusMessage.state}/>)}
 
-            <Typography variant="h5" align="center" gutterBottom sx={{my: 3}}>Personal Information</Typography>
+            <Typography variant="h5" component="h2" align="center" gutterBottom sx={{my: 3}}>Personal Information</Typography>
             <Typography
                 variant="caption"
                 align="right"
@@ -417,6 +420,7 @@ export default function ErasmusForm() {
                         label="Name"
                         variant="outlined"
                         name="name"
+                        autoComplete="given-name"
                         value={formData.name}
                         onChange={handleChange}
                         fullWidth
@@ -429,6 +433,7 @@ export default function ErasmusForm() {
                         label="Surname"
                         variant="outlined"
                         name="surname"
+                        autoComplete="family-name"
                         value={formData.surname}
                         onChange={handleChange}
                         fullWidth
@@ -459,6 +464,7 @@ export default function ErasmusForm() {
                         variant="outlined"
                         name="email"
                         type="email"
+                        autoComplete="email"
                         value={formData.email}
                         onChange={handleChange}
                         fullWidth
@@ -472,22 +478,23 @@ export default function ErasmusForm() {
                         variant="outlined"
                         name="email_confirm"
                         type="email"
+                        autoComplete="email"
                         value={formData.email_confirm}
                         onChange={handleChange}
                         fullWidth
                         required
                         error={formErrors.email_confirm[0]}
                         helperText={formErrors.email_confirm[1]}/>
-                    <Box sx={{mt: 1}}>
+                    <Box sx={{mt: 1}} aria-live="polite">
                         {formData.email_confirm && (
                             <Typography variant="caption" sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                color: formData.email === formData.email_confirm ? 'green' : 'grey'
+                                color: formData.email === formData.email_confirm ? 'success.main' : 'text.secondary'
                             }}>
                                 {formData.email === formData.email_confirm
-                                    ? <CheckIcon fontSize="small" sx={{mr: 0.5}}/>
-                                    : <CloseIcon fontSize="small" sx={{mr: 0.5}}/>
+                                    ? <CheckIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
+                                    : <CloseIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
                                 }
                                 {formData.email === formData.email_confirm
                                     ? "The emails match"
@@ -497,7 +504,7 @@ export default function ErasmusForm() {
                     </Box>
                 </Grid>
                 <Grid size={{xs: 12, sm: 6}}>
-                    <FormControl fullWidth required>
+                    <FormControl fullWidth required error={formErrors.country[0]}>
                         <InputLabel id="country-label">Nationality</InputLabel>
                         <Select
                             variant="outlined"
@@ -505,14 +512,14 @@ export default function ErasmusForm() {
                             name="country"
                             value={formData.country}
                             onChange={handleChange}
-                            label="Nationality"
-                            error={formErrors.country[0]}>
+                            label="Nationality">
                             {countryCodes.map((country) => (
                                 <MenuItem key={country.code} value={country.code}>
                                     {country.name}
                                 </MenuItem>
                             ))}
                         </Select>
+                        {formErrors.country[0] && <FormHelperText>{formErrors.country[1]}</FormHelperText>}
                     </FormControl>
                 </Grid>
                 <Grid size={{xs: 12, sm: 6}}>
@@ -520,6 +527,7 @@ export default function ErasmusForm() {
                         label="Home Domicile Address"
                         variant="outlined"
                         name="domicile"
+                        autoComplete="street-address"
                         value={formData.domicile}
                         onChange={handleChange}
                         fullWidth
@@ -528,7 +536,7 @@ export default function ErasmusForm() {
                         helperText={formErrors.domicile[1]}/>
                 </Grid>
                 <Grid size={{xs: 4, sm: 2}}>
-                    <FormControl fullWidth required>
+                    <FormControl fullWidth required error={formErrors.phone_prefix[0]}>
                         <InputLabel id="phone-prefix-label">Prefix</InputLabel>
                         <Select
                             variant="outlined"
@@ -539,14 +547,14 @@ export default function ErasmusForm() {
                             onChange={handleChange}
                             label="Prefix"
                             required
-                            renderValue={(value) => value}
-                            error={formErrors.phone_prefix[0]}>
+                            renderValue={(value) => value}>
                             {countryCodes.map((country) => (
                                 <MenuItem key={country.code} value={country.dial}>
                                     {country.dial} ({country.name})
                                 </MenuItem>
                             ))}
                         </Select>
+                        {formErrors.phone_prefix[0] && <FormHelperText>{formErrors.phone_prefix[1]}</FormHelperText>}
                     </FormControl>
                 </Grid>
                 <Grid size={{xs: 8, sm: 4}}>
@@ -554,7 +562,9 @@ export default function ErasmusForm() {
                         label="Phone Number"
                         variant="outlined"
                         name="phone_number"
-                        type="number"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel-national"
                         value={formData.phone_number}
                         onChange={handleChange}
                         fullWidth
@@ -576,7 +586,7 @@ export default function ErasmusForm() {
                 </Grid>
                 {!sameWAasPhone && (<>
                     <Grid size={{xs: 4, sm: 2}}>
-                        <FormControl fullWidth required>
+                        <FormControl fullWidth required error={formErrors.whatsapp_prefix[0]}>
                             <InputLabel id="whatsapp-prefix-label">Prefix</InputLabel>
                             <Select
                                 variant="outlined"
@@ -587,14 +597,14 @@ export default function ErasmusForm() {
                                 onChange={handleChange}
                                 label="Prefix"
                                 required
-                                renderValue={(value) => value}
-                                error={formErrors.whatsapp_prefix[0]}>
+                                renderValue={(value) => value}>
                                 {countryCodes.map((country) => (
                                     <MenuItem key={country.code} value={country.dial}>
                                         {country.dial} ({country.name})
                                     </MenuItem>
                                 ))}
                             </Select>
+                            {formErrors.whatsapp_prefix[0] && <FormHelperText>{formErrors.whatsapp_prefix[1]}</FormHelperText>}
                         </FormControl>
                     </Grid>
                     <Grid size={{xs: 8, sm: 4}}>
@@ -602,7 +612,9 @@ export default function ErasmusForm() {
                             label="Whatsapp Number"
                             variant="outlined"
                             name="whatsapp_number"
-                            type="number"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel-national"
                             value={formData.whatsapp_number}
                             onChange={handleChange}
                             fullWidth
@@ -613,11 +625,11 @@ export default function ErasmusForm() {
                 </>)}
             </Grid>
 
-            <Typography variant="h5" align="center" gutterBottom my={4}>Document Information</Typography>
+            <Typography variant="h5" component="h2" align="center" gutterBottom my={4}>Document Information</Typography>
             <Grid container spacing={3}>
                 <Grid size={{xs: 12, sm: 4}}>
-                    <FormControl fullWidth required>
-                        <InputLabel id="idType-label">Type</InputLabel>
+                    <FormControl fullWidth required error={formErrors.document_type[0]}>
+                        <InputLabel id="document-type-label">Type</InputLabel>
                         <Select
                             variant="outlined"
                             labelId="document-type-label"
@@ -625,14 +637,14 @@ export default function ErasmusForm() {
                             value={formData.document_type}
                             onChange={handleChange}
                             label="Type"
-                            required
-                            error={formErrors.document_type[0]}>
+                            required>
                             <MenuItem value="Passport">Passport</MenuItem>
                             <MenuItem value="ID Card">ID Card</MenuItem>
                             <MenuItem value="Driving License">Driving License</MenuItem>
                             <MenuItem value="Residency Permit">Residency Permit</MenuItem>
                             <MenuItem value="Other">Other</MenuItem>
                         </Select>
+                        {formErrors.document_type[0] && <FormHelperText>{formErrors.document_type[1]}</FormHelperText>}
                     </FormControl>
                 </Grid>
                 <Grid size={{xs: 12, sm: 4}}>
@@ -665,10 +677,10 @@ export default function ErasmusForm() {
                 </Grid>
             </Grid>
 
-            <Typography variant="h5" align="center" gutterBottom my={4}>Exchange Information</Typography>
+            <Typography variant="h5" component="h2" align="center" gutterBottom my={4}>Exchange Information</Typography>
             <Grid container spacing={3}>
                 <Grid size={{xs: 12}}>
-                    <FormControl fullWidth required>
+                    <FormControl fullWidth required error={formErrors.course[0]}>
                         <InputLabel id="course-label">Field of Study</InputLabel>
                         <Select
                             variant="outlined"
@@ -676,12 +688,12 @@ export default function ErasmusForm() {
                             name="course"
                             value={formData.course}
                             onChange={handleChange}
-                            label="Field of Study"
-                            error={formErrors.course[0]}>
+                            label="Field of Study">
                             <MenuItem value="Engineering">Engineering</MenuItem>
                             <MenuItem value="Design">Design</MenuItem>
                             <MenuItem value="Architecture">Architecture</MenuItem>
                         </Select>
+                        {formErrors.course[0] && <FormHelperText>{formErrors.course[1]}</FormHelperText>}
                     </FormControl>
                 </Grid>
                 
@@ -690,6 +702,7 @@ export default function ErasmusForm() {
                     <FormControl component="fieldset"
                                  sx={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
                         <FormLabel
+                            id="starting-semester-label"
                             component="legend"
                             sx={{
                                 fontSize: '0.75rem',
@@ -707,7 +720,7 @@ export default function ErasmusForm() {
                             size="small"
                             value={formData.starting_semester}
                             onChange={handleStartingSemesterChange}
-                            aria-label="starting semester"
+                            aria-labelledby="starting-semester-label"
                             sx={{
                                 display: 'flex',
                                 flexWrap: 'wrap',
@@ -731,6 +744,7 @@ export default function ErasmusForm() {
                     <FormControl component="fieldset"
                                  sx={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
                         <FormLabel
+                            id="mobility-semesters-label"
                             component="legend"
                             sx={{
                                 fontSize: '0.75rem',
@@ -749,7 +763,7 @@ export default function ErasmusForm() {
                             size="small"
                             value={formData.mobility_semesters >= 4 ? 'more' : formData.mobility_semesters}
                             onChange={handleSemestersChange}
-                            aria-label="mobility semesters"
+                            aria-labelledby="mobility-semesters-label"
                             sx={{
                                 display: 'flex',
                                 justifyContent: 'center',
@@ -815,9 +829,10 @@ export default function ErasmusForm() {
                                 checked={checkboxes.acceptStatute}
                                 onChange={handleCheckboxChange}
                                 required
+                                slotProps={{input: {'aria-invalid': checkboxErrors.acceptStatute}}}
                                 sx={{
-                                    color: checkboxErrors.acceptStatute ? 'red' : undefined,
-                                    '&.Mui-checked': {color: checkboxErrors.acceptStatute ? 'red' : undefined}
+                                    color: checkboxErrors.acceptStatute ? 'error.main' : undefined,
+                                    '&.Mui-checked': {color: checkboxErrors.acceptStatute ? 'error.main' : undefined}
                                 }}/>
                         }
                         label={
@@ -828,6 +843,7 @@ export default function ErasmusForm() {
                                 </Link>
                             </span>
                         }/>
+                    {checkboxErrors.acceptStatute && <FormHelperText error sx={{ml: 4}}>This declaration is required</FormHelperText>}
                 </Grid>
                 <Grid size={{xs: 12}}>
                     <FormControlLabel
@@ -837,13 +853,15 @@ export default function ErasmusForm() {
                                 checked={checkboxes.acceptPurposes}
                                 onChange={handleCheckboxChange}
                                 required
+                                slotProps={{input: {'aria-invalid': checkboxErrors.acceptPurposes}}}
                                 sx={{
-                                    color: checkboxErrors.acceptPurposes ? 'red' : undefined,
-                                    '&.Mui-checked': {color: checkboxErrors.acceptPurposes ? 'red' : undefined}
+                                    color: checkboxErrors.acceptPurposes ? 'error.main' : undefined,
+                                    '&.Mui-checked': {color: checkboxErrors.acceptPurposes ? 'error.main' : undefined}
                                 }}/>
                         }
                         label="I declare that I fully share the aims of the Association (ref. Article 2 of the Charter)"
                     />
+                    {checkboxErrors.acceptPurposes && <FormHelperText error sx={{ml: 4}}>This declaration is required</FormHelperText>}
                 </Grid>
                 <Grid size={{xs: 12}}>
                     <FormControlLabel
@@ -853,9 +871,10 @@ export default function ErasmusForm() {
                                 checked={checkboxes.acceptRegulation}
                                 onChange={handleCheckboxChange}
                                 required
+                                slotProps={{input: {'aria-invalid': checkboxErrors.acceptRegulation}}}
                                 sx={{
-                                    color: checkboxErrors.acceptRegulation ? 'red' : undefined,
-                                    '&.Mui-checked': {color: checkboxErrors.acceptRegulation ? 'red' : undefined}
+                                    color: checkboxErrors.acceptRegulation ? 'error.main' : undefined,
+                                    '&.Mui-checked': {color: checkboxErrors.acceptRegulation ? 'error.main' : undefined}
                                 }}/>
                         }
                         label={
@@ -868,6 +887,7 @@ export default function ErasmusForm() {
                                 {' '}and all subsequent changes and additions
                             </span>
                         }/>
+                    {checkboxErrors.acceptRegulation && <FormHelperText error sx={{ml: 4}}>This declaration is required</FormHelperText>}
                 </Grid>
                 <Grid size={{xs: 12}}>
                     <FormControlLabel
@@ -877,9 +897,10 @@ export default function ErasmusForm() {
                                 checked={checkboxes.acceptPrivacy}
                                 onChange={handleCheckboxChange}
                                 required
+                                slotProps={{input: {'aria-invalid': checkboxErrors.acceptPrivacy}}}
                                 sx={{
-                                    color: checkboxErrors.acceptPrivacy ? 'red' : undefined,
-                                    '&.Mui-checked': {color: checkboxErrors.acceptPrivacy ? 'red' : undefined}
+                                    color: checkboxErrors.acceptPrivacy ? 'error.main' : undefined,
+                                    '&.Mui-checked': {color: checkboxErrors.acceptPrivacy ? 'error.main' : undefined}
                                 }}/>
                         }
                         label={
@@ -891,6 +912,7 @@ export default function ErasmusForm() {
                                 {' '}and that I agree to the usage of my personal data according to the Regulation EU 2016/679 (GDPR) and to be aware of my guaranteed rights by the afore-mentioned law
                             </span>
                         }/>
+                    {checkboxErrors.acceptPrivacy && <FormHelperText error sx={{ml: 4}}>This declaration is required</FormHelperText>}
                 </Grid>
             </Grid>
 
@@ -903,6 +925,7 @@ export default function ErasmusForm() {
                     disabled={isLoading}>
                 {isLoading ? <CircularProgress size={24} color="inherit"/> : "Submit"}
             </Button>
+        </Box>
         </Box>
     );
 }

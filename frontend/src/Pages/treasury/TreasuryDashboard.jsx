@@ -56,9 +56,9 @@ export default function TreasuryDashboard() {
     return (
         <Box>
             <Sidebar/>
-            <Box sx={{mx: {xs: 2, sm: '5%'}, mt: 0}}>
-                <Typography variant="h4" sx={{mb: 3, display: 'flex', alignItems: 'center'}}>
-                    <AccountBalanceIcon sx={{mr: 2}}/>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mt: 0}}>
+                <Typography variant="h4" component="h1" sx={{mb: 3, display: 'flex', alignItems: 'center'}}>
+                    <AccountBalanceIcon aria-hidden="true" sx={{mr: 2}}/>
                     Dashboard Tesoreria
                 </Typography>
                 <Box sx={{display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap'}}>

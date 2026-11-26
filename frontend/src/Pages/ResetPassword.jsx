@@ -67,7 +67,7 @@ export default function ResetPassword() {
     };
 
     return (
-        <Container maxWidth="xs">
+        <Container component="main" maxWidth="xs">
             <Box
                 sx={{
                     marginTop: {xs: 4, sm: 8},
@@ -76,8 +76,8 @@ export default function ResetPassword() {
                     flexDirection: 'column',
                     alignItems: 'center',
                 }}>
-                <img alt='' src={logo || ''} style={{height: '25vh', maxWidth: '100%', objectFit: 'contain'}}/>
-                <Typography sx={{mt: 1}} variant="h5" align="center">Reimposta Password</Typography>
+                <img alt='ESN Polimi Logo' src={logo || ''} style={{height: '25vh', maxWidth: '100%', objectFit: 'contain'}}/>
+                <Typography sx={{mt: 1}} variant="h5" component="h1" align="center">Reimposta Password</Typography>
                 {statusMessage && <StatusBanner message={statusMessage.message} state={statusMessage.state}/>}
                 {!isSubmitted && (<>
                     <TextField
@@ -92,8 +92,8 @@ export default function ResetPassword() {
                     />
                     {/* Caps Lock warning */}
                     {capsLockActive.password && (
-                        <Box sx={{display: 'flex', alignItems: 'center', color: 'orange', mt: 0.5}}>
-                            <WarningAmberIcon fontSize="small" sx={{mr: 0.5}}/>
+                        <Box role="alert" sx={{display: 'flex', alignItems: 'center', color: '#9a4d00', mt: 0.5}}>
+                            <WarningAmberIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
                             <Typography variant="caption">Attenzione: il tasto Bloc Maiusc è attivo</Typography>
                         </Box>
                     )}
@@ -105,8 +105,8 @@ export default function ResetPassword() {
                             {passwordRequirements.map((req, idx) => {
                                 const passed = req.test(password);
                                 return (
-                                    <li key={idx} style={{color: passed ? 'green' : 'grey', display: 'flex', alignItems: 'center', mb: 2}}>
-                                        {passed ? <CheckIcon fontSize="small" sx={{mr: 0.5}}/> : <CloseIcon fontSize="small" sx={{mr: 0.5}}/>}
+                                    <li key={idx} style={{color: passed ? '#2e7d32' : '#595959', display: 'flex', alignItems: 'center', marginBottom: 4}}>
+                                        {passed ? <CheckIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/> : <CloseIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>}
                                         <span>{req.label}</span>
                                     </li>
                                 );
@@ -124,17 +124,17 @@ export default function ResetPassword() {
                         onKeyUp={handlePasswordKeyUp('confirmPassword')}
                     />
                     {capsLockActive.confirmPassword && (
-                        <Box sx={{display: 'flex', alignItems: 'center', color: 'orange', mt: 0.5}}>
-                            <WarningAmberIcon fontSize="small" sx={{mr: 0.5}}/>
+                        <Box role="alert" sx={{display: 'flex', alignItems: 'center', color: '#9a4d00', mt: 0.5}}>
+                            <WarningAmberIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
                             <Typography variant="caption">Attenzione: il tasto Bloc Maiusc è attivo</Typography>
                         </Box>
                     )}
-                    <Box sx={{mt: 1, width: '100%'}}>
+                    <Box sx={{mt: 1, width: '100%'}} aria-live="polite">
                         {confirmPassword && (
-                            <Typography variant="caption" sx={{display: 'flex', alignItems: 'center', color: password === confirmPassword ? 'green' : 'grey'}}>
+                            <Typography variant="caption" sx={{display: 'flex', alignItems: 'center', color: password === confirmPassword ? '#2e7d32' : '#595959'}}>
                                 {password === confirmPassword
-                                    ? <CheckIcon fontSize="small" sx={{mr: 0.5}}/>
-                                    : <CloseIcon fontSize="small" sx={{mr: 0.5}}/>
+                                    ? <CheckIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
+                                    : <CloseIcon aria-hidden="true" fontSize="small" sx={{mr: 0.5}}/>
                                 }
                                 {password === confirmPassword
                                     ? "Le password corrispondono"

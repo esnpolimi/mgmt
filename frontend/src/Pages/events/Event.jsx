@@ -315,15 +315,19 @@ export default function Event() {
                     subscription={editAnswersSubscription}
                 />
             )}
-            <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
                 {isLoading ? <Loader/> : (<>
                         <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}, gap: 1}}>
-                            <IconButton onClick={() => {
-                                navigate('/events/');
-                            }} sx={{mr: {xs: 0, sm: 1}}}><ArrowBackIcon/></IconButton>
-                            <FestivalIcon sx={{mr: {xs: 0.5, sm: 1}, flexShrink: 0}}/>
-                            <Typography variant="h4" sx={{wordBreak: 'break-word', flex: 1, minWidth: 0}}>Evento - {data.name}</Typography>
+                            <IconButton
+                                aria-label="Torna alla lista eventi"
+                                onClick={() => {
+                                    navigate('/events/');
+                                }}
+                                sx={{mr: {xs: 0, sm: 1}}}><ArrowBackIcon/></IconButton>
+                            <FestivalIcon aria-hidden="true" sx={{mr: {xs: 0.5, sm: 1}, flexShrink: 0}}/>
+                            <Typography variant="h4" component="h1" sx={{wordBreak: 'break-word', flex: 1, minWidth: 0}}>Evento - {data.name}</Typography>
                             <IconButton onClick={refreshEventData}
+                                        aria-label="Aggiorna evento"
                                         title="Aggiorna"
                                         disabled={isLoading}>
                                 <RefreshIcon/>

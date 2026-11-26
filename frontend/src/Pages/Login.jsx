@@ -68,7 +68,7 @@ export default function Login() {
                     alignItems: 'center',
                 }}>
                 <img src={logo} alt='ESN Polimi Logo' style={{height: '25vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "4px"}}/>
-                <Typography variant="h5" gutterBottom align="center">
+                <Typography variant="h5" component="h1" gutterBottom align="center">
                     Login al Sistema di Gestione
                 </Typography>
                 <Box sx={{width: '100%'}}>

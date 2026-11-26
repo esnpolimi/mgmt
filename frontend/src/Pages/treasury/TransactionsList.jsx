@@ -458,16 +458,17 @@ export default function TransactionsList() {
                     }}
                 />
             }
-            <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
                 <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
-                    <IconButton onClick={() => navigate(-1)} sx={{mr: {xs: 1, sm: 2}}}><ArrowBackIcon/></IconButton>
-                    <Typography variant="h4" sx={{mr: 1, display: 'flex', alignItems: 'center', flexWrap: 'wrap', wordBreak: 'break-word', flex: 1, minWidth: 0}}>
-                        <ReceiptIcon sx={{mr: {xs: 1, sm: 2}}}/>
+                    <IconButton aria-label="Torna indietro" onClick={() => navigate(-1)} sx={{mr: {xs: 1, sm: 2}}}><ArrowBackIcon/></IconButton>
+                    <Typography variant="h4" component="h1" sx={{mr: 1, display: 'flex', alignItems: 'center', flexWrap: 'wrap', wordBreak: 'break-word', flex: 1, minWidth: 0}}>
+                        <ReceiptIcon aria-hidden="true" sx={{mr: {xs: 1, sm: 2}}}/>
                         {eventId && eventData
                             ? `Lista Transazioni Evento "${eventData.name}" (${new Date(eventData.date).toLocaleDateString('it-IT')})`
                             : 'Lista Transazioni'}
                     </Typography>
                     <IconButton onClick={refreshTransactionsData}
+                                aria-label="Aggiorna transazioni"
                                 title="Aggiorna"
                                 disabled={isLoading}
                                 sx={{ml: 1}}>

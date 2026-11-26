@@ -219,12 +219,12 @@ export default function ContentManager() {
     };
 
     return (
-        <Box sx={{minHeight: "100vh", background: "#f9f9fb", pb: 4}}>
+        <Box component="main" sx={{minHeight: "100vh", background: "#f9f9fb", pb: 4}}>
             <Sidebar/>
             <Box sx={{pt: 3, px: {xs: 1.5, sm: 3}, maxWidth: 1400, mx: "auto"}}>
                 <Paper elevation={3} sx={{p: {xs: 2, sm: 3}, mb: 3}}>
                     <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2}}>
-                        <Typography variant="h4" sx={{fontWeight: 700}}>
+                        <Typography variant="h4" component="h1" sx={{fontWeight: 700}}>
                             Gestione Contenuti Home Page
                         </Typography>
                     </Box>
@@ -290,12 +290,14 @@ export default function ContentManager() {
                                                         <Box sx={{display: 'flex', justifyContent: 'flex-end', flexWrap: 'nowrap'}}>
                                                             <IconButton
                                                                 size="small"
+                                                                aria-label={`Sposta su ${link.name}`}
                                                                 onClick={() => handleMoveLink(section.id, link.id, 'up')}
                                                                 disabled={index === 0}>
                                                                 <ArrowUpwardIcon/>
                                                             </IconButton>
                                                             <IconButton
                                                                 size="small"
+                                                                aria-label={`Sposta giù ${link.name}`}
                                                                 onClick={() => handleMoveLink(section.id, link.id, 'down')}
                                                                 disabled={index === section.links.length - 1}>
                                                                 <ArrowDownwardIcon/>
@@ -303,12 +305,14 @@ export default function ContentManager() {
                                                             <IconButton
                                                                 size="small"
                                                                 color="primary"
+                                                                aria-label={`Modifica ${link.name}`}
                                                                 onClick={() => openLinkDialog(section.id, link)}>
                                                                 <EditIcon/>
                                                             </IconButton>
                                                             <IconButton
                                                                 size="small"
                                                                 color="error"
+                                                                aria-label={`Elimina ${link.name}`}
                                                                 onClick={() => handleLinkDelete(link.id)}>
                                                                 <DeleteIcon/>
                                                             </IconButton>

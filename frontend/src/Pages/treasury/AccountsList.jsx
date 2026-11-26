@@ -113,6 +113,8 @@ export default function AccountsList() {
                 <Box sx={{display: 'flex', gap: 1}}>
                     <IconButton
                         color="primary"
+                        aria-label={`Modifica cassa ${row.original.name}`}
+                        title="Modifica Cassa"
                         onClick={() => {
                             setSelectedAccount(row.original);
                             setAccountModalOpen(true);
@@ -121,6 +123,7 @@ export default function AccountsList() {
                     </IconButton>
                     <IconButton
                         color="primary"
+                        aria-label={`Deposita o preleva in ${row.original.name}`}
                         title="Deposita/Preleva"
                         onClick={() => {
                             setSelectedAccount(row.original);
@@ -209,16 +212,17 @@ export default function AccountsList() {
                 onClose={handleCloseTransactionModal}
                 account={selectedAccount}
             />
-            <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
 
                 <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
-                    <IconButton onClick={() => {
+                    <IconButton aria-label="Torna indietro" onClick={() => {
                         navigate(-1);
                     }} sx={{mr: {xs: 1, sm: 2}}}><ArrowBackIcon/></IconButton>
-                    <StoreIcon sx={{mr: {xs: 1, sm: 2}}}/>
-                    <Typography variant="h4">Lista Casse</Typography>
+                    <StoreIcon aria-hidden="true" sx={{mr: {xs: 1, sm: 2}}}/>
+                    <Typography variant="h4" component="h1">Lista Casse</Typography>
                     <Box sx={{flexGrow: 1}}/>
                     <IconButton onClick={refreshAccountsData}
+                                aria-label="Aggiorna casse"
                                 title="Aggiorna"
                                 disabled={isLoading}>
                         <RefreshIcon/>

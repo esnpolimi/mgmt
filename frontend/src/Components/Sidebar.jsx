@@ -68,36 +68,39 @@ export default function Sidebar() {
     };
 
     const drawer = (
-        <Box sx={{
-            width: 250,
-            maxWidth: '85vw',
-            display: 'flex',
-            flexDirection: 'column',
-            height: '100%'
-        }}
-             role="presentation"
+        <Box component="nav"
+             aria-label="Menu principale"
+             sx={{
+                 width: 250,
+                 maxWidth: '85vw',
+                 display: 'flex',
+                 flexDirection: 'column',
+                 height: '100%'
+             }}
              onClick={toggleDrawer(false)}
              onKeyDown={toggleDrawer(false)}
              // onMouseLeave={() => toggleDrawer(false)()}
         >
-            <Box sx={{flexGrow: 1}}>
+            <List sx={{flexGrow: 1}}>
                 {menuItems.map((item) => (
                     <React.Fragment key={item.text}>
                         {!item.children ? (
-                            <ListItem component={Link}
-                                      to={item.path}
-                                      key={item.text}
-                                      onClick={handleNavClick}
-                                      onAuxClick={handleNavClick}>
+                            <ListItemButton component={Link}
+                                            to={item.path}
+                                            key={item.text}
+                                            onClick={handleNavClick}
+                                            onAuxClick={handleNavClick}>
                                 <ListItemIcon>{item.icon}</ListItemIcon>
                                 <ListItemText primary={item.text} slotProps={{primary: {style: {color: "black"},}}}/>
-                            </ListItem>
+                            </ListItemButton>
                         ) : (
                             <React.Fragment key={item.text}>
-                                <ListItemButton onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleExpand(item.text);
-                                }}>
+                                <ListItemButton
+                                    aria-expanded={expandedSection === item.text}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleExpand(item.text);
+                                    }}>
                                     <ListItemIcon>{item.icon}</ListItemIcon>
                                     <ListItemText primary={item.text} slotProps={{primary: {style: {color: "black"},}}}/>
                                     {expandedSection === item.text ? <ExpandLess/> : <ExpandMore/>}
@@ -109,15 +112,15 @@ export default function Sidebar() {
                                 >
                                     <List component="div" disablePadding>
                                         {item.children?.map((child) => (
-                                            <ListItem component={Link}
-                                                      to={child.path}
-                                                      key={child.text}
-                                                      onClick={handleNavClick}
-                                                      onAuxClick={handleNavClick}
-                                                      sx={{pl: 4}}>
+                                            <ListItemButton component={Link}
+                                                            to={child.path}
+                                                            key={child.text}
+                                                            onClick={handleNavClick}
+                                                            onAuxClick={handleNavClick}
+                                                            sx={{pl: 4}}>
                                                 <ListItemIcon>{child.icon}</ListItemIcon>
                                                 <ListItemText primary={child.text} slotProps={{primary: {style: {color: "black"}}}}/>
-                                            </ListItem>
+                                            </ListItemButton>
                                         )) || []}
                                     </List>
                                 </Collapse>
@@ -125,7 +128,7 @@ export default function Sidebar() {
                         )}
                     </React.Fragment>
                 ))}
-            </Box>
+            </List>
             {user && (
                 <Box
                     sx={{
@@ -144,7 +147,8 @@ export default function Sidebar() {
                     }}>
                     <IconButton
                         onClick={handleProfileOpen}
-                        aria-label="Profile"
+                        aria-label={`Profilo di ${user.profile.name} ${user.profile.surname || ''}`.trim()}
+                        title="Apri il tuo profilo"
                         sx={{
                             background: '#e0e0e0',
                             mr: 0.5,
@@ -156,7 +160,7 @@ export default function Sidebar() {
                     </IconButton>
                     <Box sx={{flexGrow: 1, minWidth: 0}}>
                         <Typography
-                            variant="title"
+                            variant="subtitle1"
                             sx={{
                                 fontWeight: 600,
                                 whiteSpace: 'nowrap',
@@ -180,7 +184,8 @@ export default function Sidebar() {
         <Box sx={{display: "flex"}}>
             <IconButton edge="start"
                         color="inherit"
-                        aria-label="menu"
+                        aria-label="Apri menu di navigazione"
+                        aria-expanded={isDrawerOpen}
                         onClick={toggleDrawer(true)}
                         // onMouseEnter={() => toggleDrawer(true)()}
                         sx={{margin: "10px"}}>

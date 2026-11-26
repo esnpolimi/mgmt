@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useRef} from 'react';
 import {Button, Typography, Box} from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 
@@ -11,9 +11,16 @@ export default function ReceiptFileUpload({
     accept = "application/pdf,image/*",
     dense = false
 }) {
+    const inputRef = useRef(null);
     const handleChange = (e) => {
         const f = e.target.files && e.target.files[0] ? e.target.files[0] : null;
         onFileChange(f);
+    };
+    const handleKeyDown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            inputRef.current?.click();
+        }
     };
     return (
         <Box sx={{mb: 1.5}}>
@@ -22,6 +29,7 @@ export default function ReceiptFileUpload({
                 startIcon={<UploadFileIcon sx={{flexShrink: 0}}/>}
                 variant={file ? "outlined" : "contained"}
                 component="label"
+                onKeyDown={handleKeyDown}
                 fullWidth
                 sx={{
                     mt: 1,
@@ -34,6 +42,7 @@ export default function ReceiptFileUpload({
                     {file ? `File: ${file.name}` : label}
                 </Box>
                 <input
+                    ref={inputRef}
                     type="file"
                     hidden
                     accept={accept}
