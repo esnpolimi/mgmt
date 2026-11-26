@@ -146,6 +146,7 @@ Test references:
 
 - backend/users/tests.py
 - backend/users/test_integration.py
+- backend/users/test_anonymize_db.py
 
 ## 10. Canonical Source Files
 
@@ -156,6 +157,7 @@ For AI-agent analysis/verification, use these files as primary references:
 - backend/users/views.py
 - backend/users/serializers.py
 - backend/users/managers.py
+- backend/users/management/commands/anonymize_db.py
 
 ## 11. Recent Quality Fixes (2026-09-01)
 

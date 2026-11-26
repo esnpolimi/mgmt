@@ -266,6 +266,8 @@ safe address. Production uses the normal SMTP backend and ignores this variable.
 - 05_CONTENT_MODULE.md
 - 06_INTEGRATION_E2E.md
 - 07_MAINTENANCE_MODULE.md
+- 08_LOG_ARCHIVE.md
+- 09_DATABASE_ANONYMIZATION.md
 - TEST_COVERAGE_REPORT.md
 
 ## 12. Canonical Code Pointers
@@ -380,3 +382,8 @@ If `CPANEL_PYTHON_APP_ROOT` is not configured, the workflow defaults to:
 Monthly log archiving is provided by the `archive_logs_to_drive` Django
 management command. See [08_LOG_ARCHIVE.md](./08_LOG_ARCHIVE.md) for the Drive
 folder structure and production crontab configuration.
+
+Local database anonymization after importing a production dump is provided by
+the `anonymize_db` Django management command. See
+[09_DATABASE_ANONYMIZATION.md](./09_DATABASE_ANONYMIZATION.md) for usage,
+safety guards, and anonymized fields.
