@@ -2,6 +2,14 @@
   "name": "frontend",
   "version": "0.1.0",
   "private": true,
+  "description": "ESN Politecnico di Milano Management System",
+  "author": "Erasmus Student Network - Politecnico di Milano",
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://mgmt.esnpolimi.it",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/esnpolimi/mgmt.git"
+  },
   "devDependencies": {
     "@babel/eslint-parser": "^7.28.0",
     "@babel/plugin-transform-private-property-in-object": "^7.27.1",

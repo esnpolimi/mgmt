@@ -11,6 +11,7 @@ from googleapiclient.http import MediaIoBaseUpload
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 
+from backend.project_identity import apply_workbook_identity
 from treasury.models import Account, Transaction
 from utils.spreadsheet import safe_text
 from utils.google_drive import get_drive_service, find_or_create_folder
@@ -141,7 +142,7 @@ def build_accounts_workbook(start_dt, end_dt, report_date):
         "Note",
     ]
 
-    wb = Workbook()
+    wb = apply_workbook_identity(Workbook(), title="Treasury Accounts Report")
     ws = wb.active
     ws.title = "Casse"
     _write_headers(ws, headers)
@@ -231,7 +232,7 @@ def build_transactions_workbook(start_dt, end_dt, tz):
         "Receipt Link",
     ]
 
-    wb = Workbook()
+    wb = apply_workbook_identity(Workbook(), title="Treasury Transactions Report")
     ws = wb.active
     ws.title = "Transazioni"
     _write_headers(ws, headers)

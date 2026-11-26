@@ -97,3 +97,22 @@ test('ErasmusForm avoids mismatched document-type labelId and number-type phone 
     assert.ok(!/name="phone_number"[\s\S]{0,120}type="number"/.test(source), 'phone_number must not use type="number"');
     assert.ok(source.includes('<FormHelperText error sx={{ml: 4}}>This declaration is required</FormHelperText>'));
 });
+
+test('LegalFooter renders accessible footer landmark and external license link', () => {
+    const LegalFooter = loadComponent('Components/LegalFooter.jsx', {
+        '../utils/projectIdentity': {
+            PROJECT_IDENTITY: {
+                organizationShortName: 'ESN Polimi',
+                licenseShort: 'AGPL-3.0',
+                copyrightYears: '2025-2026',
+                repositoryUrl: 'https://github.com/esnpolimi/mgmt',
+            },
+        },
+    });
+    const tree = LegalFooter({compact: true});
+    assert.equal(tree.props.component, 'footer');
+    assert.equal(tree.props['aria-label'], 'Informazioni legali e licenza');
+    const link = findNode(tree, n => n.type === 'Link');
+    assert.equal(link.props.href, 'https://github.com/esnpolimi/mgmt');
+    assert.equal(link.props.rel, 'noopener noreferrer');
+});

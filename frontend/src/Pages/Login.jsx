@@ -4,6 +4,7 @@ import {useNavigate} from "react-router-dom";
 import {useAuth} from "../Context/AuthContext";
 import logo from '../assets/esnpolimi-logo.png';
 import StatusBanner from "../Components/StatusBanner";
+import LegalFooter from "../Components/LegalFooter";
 import {defaultErrorHandler, fetchCustom} from "../api/api";
 
 export default function Login() {
@@ -136,6 +137,7 @@ export default function Login() {
                     </Box>
                 </Box>
                 {statusMessage && (<StatusBanner message={statusMessage.message} state={statusMessage.state}/>)}
+                <LegalFooter/>
             </Box>
         </Container>
     );

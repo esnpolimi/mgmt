@@ -16,6 +16,7 @@ import {
 } from "@mui/icons-material";
 // import HomeRepairServiceIcon from '@mui/icons-material/HomeRepairService';
 import LogoutButton from './LogoutButton';
+import LegalFooter from './LegalFooter';
 import {useAuth} from "../Context/AuthContext";
 import {useSidebar} from "../Context/SidebarContext";
 
@@ -129,54 +130,56 @@ export default function Sidebar() {
                     </React.Fragment>
                 ))}
             </List>
-            {user && (
-                <Box
-                    sx={{
-                        mt: 'auto',
-                        mb: 2,
-                        ml: 0.5,
-                        mr: 0.5,
-                        px: 2,
-                        py: 1.5,
-                        display: 'flex',
-                        alignItems: 'center',
-                        borderRadius: 2,
-                        background: '#f5f5f5',
-                        boxShadow: 1,
-                        gap: 1,
-                    }}>
-                    <IconButton
-                        onClick={handleProfileOpen}
-                        aria-label={`Profilo di ${user.profile.name} ${user.profile.surname || ''}`.trim()}
-                        title="Apri il tuo profilo"
+            <Box sx={{mt: 'auto'}}>
+                {user && (
+                    <Box
                         sx={{
-                            background: '#e0e0e0',
+                            mb: 0.5,
+                            ml: 0.5,
                             mr: 0.5,
-                            width: 44,
-                            height: 44,
-                            '&:hover': {background: '#d1c4e9'},
+                            px: 2,
+                            py: 1.5,
+                            display: 'flex',
+                            alignItems: 'center',
+                            borderRadius: 2,
+                            background: '#f5f5f5',
+                            boxShadow: 1,
+                            gap: 1,
                         }}>
-                        <PersonIcon sx={{fontSize: 28}}/>
-                    </IconButton>
-                    <Box sx={{flexGrow: 1, minWidth: 0}}>
-                        <Typography
-                            variant="subtitle1"
+                        <IconButton
+                            onClick={handleProfileOpen}
+                            aria-label={`Profilo di ${user.profile.name} ${user.profile.surname || ''}`.trim()}
+                            title="Apri il tuo profilo"
                             sx={{
-                                fontWeight: 600,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis'
+                                background: '#e0e0e0',
+                                mr: 0.5,
+                                width: 44,
+                                height: 44,
+                                '&:hover': {background: '#d1c4e9'},
                             }}>
-                            {
-                                user.profile.name.length > 10
-                                    ? user.profile.name.slice(0, 10) + '...'
-                                    : user.profile.name
-                            }
-                        </Typography>
+                            <PersonIcon sx={{fontSize: 28}}/>
+                        </IconButton>
+                        <Box sx={{flexGrow: 1, minWidth: 0}}>
+                            <Typography
+                                variant="subtitle1"
+                                sx={{
+                                    fontWeight: 600,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis'
+                                }}>
+                                {
+                                    user.profile.name.length > 10
+                                        ? user.profile.name.slice(0, 10) + '...'
+                                        : user.profile.name
+                                }
+                            </Typography>
+                        </Box>
+                        <LogoutButton/>
                     </Box>
-                    <LogoutButton/>
-                </Box>
-            )}
+                )}
+                <LegalFooter compact/>
+            </Box>
         </Box>
     );
 

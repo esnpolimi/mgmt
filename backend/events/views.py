@@ -27,6 +27,8 @@ from reportlab.lib.units import cm
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image, PageBreak
 from rest_framework.decorators import api_view, permission_classes
 
+from backend.project_identity import build_pdf_metadata
+
 PERM_VIEW_EVENT = 'events.view_event'
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.pagination import PageNumberPagination
@@ -1706,7 +1708,8 @@ def generate_liberatorie_pdf(request):
         buffer = BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4,
                                 rightMargin=1 * cm, leftMargin=1 * cm,
-                                topMargin=1 * cm, bottomMargin=1 * cm)
+                                topMargin=1 * cm, bottomMargin=1 * cm,
+                                **build_pdf_metadata(title=f"Liberatorie - {event.name}"))
         story = []
         styles = getSampleStyleSheet()
         styles.add(ParagraphStyle(name='Justify', alignment=0))  # 0 for Left alignment (1 for Center)

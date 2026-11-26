@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2025-2026 Erasmus Student Network - Politecnico di Milano
+
 import * as Sentry from "@sentry/react";
 const isLocalHost = ["localhost", "127.0.0.1"].includes(location.hostname);
 
