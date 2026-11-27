@@ -2748,9 +2748,9 @@ def sumup_webhook(request):
                 sub.save(update_fields=["additional_data"])
             return Response({"status": "failed", "remote_status": remote_status}, status=200)
         return Response({"status": "pending", "remote_status": remote_status}, status=200)
-    except Exception as e:
+    except Exception:
         logger.exception(f"Webhook exception for checkout {checkout_id}")
-        return Response({"status": "error", "detail": str(e)}, status=200)
+        return Response({"status": "error", "detail": "Webhook processing error."}, status=200)
 
 
 def _user_can_manage_event_payment_links(user, event):
