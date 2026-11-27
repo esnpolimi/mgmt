@@ -263,15 +263,15 @@ def initiate_profile_creation(request):
                     profile.delete()
                     logger.exception(f"User creation failed for profile {profile.email}")
                     sentry_sdk.capture_exception(e)
-                    return Response({"error": f"User creation failed: {str(e)}"}, status=500)
+                    return Response({"error": "User creation failed."}, status=500)
 
         try:
             success_message = _send_verification_email(profile)
         except Exception as e:
             logger.info(f"Email error: {str(e)}")
             sentry_sdk.capture_exception(e)
-            error_message = "Errore nell'invio dell'email: " if is_esner else "Error sending email: "
-            return Response({"error": f"{error_message}{str(e)}"}, status=500)
+            error_message = "Errore nell'invio dell'email." if is_esner else "Error sending email."
+            return Response({"error": error_message}, status=500)
 
         return Response({"message": success_message}, status=201)
     else:

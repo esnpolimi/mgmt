@@ -235,6 +235,7 @@ jobs:
   deploy-cpanel:
     runs-on: ubuntu-latest
     needs: [create-release-tag, deploy-backend, deploy-frontend, create-github-release]
+    permissions: {}
 
     steps:
     - name: Confirm cPanel pull deployment

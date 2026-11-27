@@ -46,7 +46,7 @@
   "overrides": {
     "nth-check": "2.1.1",
     "svgo": "2.8.0",
-    "postcss": "8.4.31",
+    "postcss": "^8.5.34",
     "resolve-url-loader": "5.0.0"
   },
   "scripts": {
