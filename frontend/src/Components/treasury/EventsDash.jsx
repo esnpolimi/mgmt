@@ -22,13 +22,13 @@ export default function EventsDash({pageSize = 3}) {
         const params = new URLSearchParams();
         params.append('page', page + 1);
         params.append('page_size', pageSize);
-        fetchCustom('GET', `/events/?${params.toString()}`, {
+        void fetchCustom('GET', `/events/?${params.toString()}`, {
             onSuccess: (res) => {
                 setCount(res.count || 0);
                 setData(res.results || []);
             },
             onError: (e) => {
-                defaultErrorHandler(e, setPopup);
+                void defaultErrorHandler(e, setPopup);
                 setData([]);
             },
             onFinally: () => setLoading(false)

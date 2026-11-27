@@ -48,7 +48,7 @@ export default function SharedListsSelector({open, onClose, onSelectEvent}) {
         setLoading(true);
         setError('');
 
-        fetchCustom('GET', '/available-for-sharing/', {
+        void fetchCustom('GET', '/available-for-sharing/', {
             auth: true,
             onSuccess: (data) => {
                 setAvailableEvents(data);

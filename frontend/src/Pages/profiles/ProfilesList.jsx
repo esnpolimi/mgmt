@@ -41,7 +41,7 @@ const ProfilesList = forwardRef(function ProfilesList({apiEndpoint, columns, col
             params.append('esncardValidity', filters.esncardValidity.join(','));
         if (filters.group.length)
             params.append('group', filters.group.join(','));
-        fetchCustom('GET', `${apiEndpoint}?${params.toString()}`, {
+        void fetchCustom('GET', `${apiEndpoint}?${params.toString()}`, {
             onSuccess: (data) => {
                 setRowCount(data.count || 0);
                 setData(data.results);
@@ -61,7 +61,7 @@ const ProfilesList = forwardRef(function ProfilesList({apiEndpoint, columns, col
     useEffect(() => {
         fetchData();
         if (profileType === 'ESNer')
-            fetchCustom("GET", "/groups/", {onSuccess: (data) => setGroups(data)});
+            void fetchCustom("GET", "/groups/", {onSuccess: (data) => setGroups(data)});
     }, [apiEndpoint, pagination.pageIndex, pagination.pageSize, profileType, filters, appliedSearch, ordering]);
 
     const handleSearchApply = () => {

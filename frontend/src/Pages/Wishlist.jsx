@@ -17,7 +17,7 @@ export default function Wishlist() {
         event.preventDefault();
         setError('');
         setIsLoading(true);
-        fetchCustom('GET', `/content/wishlist-lookup/?email=${encodeURIComponent(email)}`, {
+        void fetchCustom('GET', `/content/wishlist-lookup/?email=${encodeURIComponent(email)}`, {
             auth: false,
             onSuccess: (data) => {
                 setProfileVerified(data.verified);
@@ -32,7 +32,7 @@ export default function Wishlist() {
         if (submittingRef.current) return;
         submittingRef.current = true;
         setIsSubmitting(true);
-        fetchCustom('POST', '/content/wishlist/', {
+        void fetchCustom('POST', '/content/wishlist/', {
             auth: false,
             body: {email, ...form},
             onSuccess: () => setSubmitted(true),

@@ -23,7 +23,7 @@ export default function TreasuryDashboard() {
         const label = isAccounts ? 'Casse' : 'Transazioni';
 
         setLoading(true);
-        fetchCustom('POST', `/reports/${type}/?download=true`, {
+        void fetchCustom('POST', `/reports/${type}/?download=true`, {
             onSuccess: async (response) => {
                 const contentType = response.headers.get('content-type') || '';
                 if (!contentType.includes('application/vnd.openxmlformats-officedocument')) {
@@ -47,7 +47,7 @@ export default function TreasuryDashboard() {
                 });
             },
             onError: (err) => {
-                defaultErrorHandler(err, setPopup);
+                void defaultErrorHandler(err, setPopup);
             },
             onFinally: () => setLoading(false)
         });

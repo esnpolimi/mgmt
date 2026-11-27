@@ -78,7 +78,7 @@ export default function EventsList() {
             params.append('dateFrom', formatDateString(filters.dateFrom));
         if (filters.dateTo)
             params.append('dateTo', formatDateString(filters.dateTo));
-        fetchCustom("GET", `/events/?${params.toString()}`, {
+        void fetchCustom("GET", `/events/?${params.toString()}`, {
             onSuccess: (data) => {
                 setRowCount(data.count || 0);
                 setData(data.results);

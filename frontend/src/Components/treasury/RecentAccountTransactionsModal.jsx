@@ -51,7 +51,7 @@ export default function RecentAccountTransactionsModal({account, onClose}) {
             page: 1,
             page_size: 200
         });
-        fetchCustom('GET', `/transactions/?${params.toString()}`, {
+        void fetchCustom('GET', `/transactions/?${params.toString()}`, {
             onSuccess: data => setTransactions(data.results || []),
             onError: err => defaultErrorHandler(err, setPopup),
             onFinally: () => setLoading(false)

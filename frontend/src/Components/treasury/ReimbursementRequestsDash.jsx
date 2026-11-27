@@ -21,7 +21,7 @@ export default function ReimbursementRequestsDash({limit = 3}) {
 
     const fetchData = () => {
         setLoading(true);
-        fetchCustom("GET", `/reimbursement_requests/?limit=${limit}`, {
+        void fetchCustom("GET", `/reimbursement_requests/?limit=${limit}`, {
             onSuccess: (data) => setData(data.results || []),
             onError: (err) => defaultErrorHandler(err, setPopup),
             onFinally: () => setLoading(false)

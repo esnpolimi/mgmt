@@ -964,7 +964,8 @@ def transactions_export(request):
     ).order_by('-created_at')
     txs_qs = apply_transaction_filters(txs_qs, request)
 
-    wb = apply_workbook_identity(Workbook(), title="Bilancio Tesoreria")
+    wb = Workbook()
+    apply_workbook_identity(wb, title="Bilancio Tesoreria")
     ws = wb.active
     ws.title = "Bilancio"
 

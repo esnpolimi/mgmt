@@ -126,7 +126,7 @@ export default function WhatsAppForm() {
         setIsLoading(true);
         setStatusMessage(null);
 
-        fetchCustom('POST', '/content/whatsapp-register/', {
+        void fetchCustom('POST', '/content/whatsapp-register/', {
             auth: false,
             body: formData,
             onSuccess: (data) => {
@@ -140,7 +140,7 @@ export default function WhatsAppForm() {
                 if (response?.status === 403) {
                     setIsSubmitted(true);
                 } else {
-                    defaultErrorHandler(response, setStatusMessage);
+                    void defaultErrorHandler(response, setStatusMessage);
                     window.setTimeout(() => bannerRef.current?.focus(), 0);
                 }
             },

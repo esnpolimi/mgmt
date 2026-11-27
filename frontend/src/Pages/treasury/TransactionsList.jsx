@@ -60,9 +60,9 @@ export default function TransactionsList() {
 
     useEffect(() => {
         if (eventId) {
-            fetchCustom('GET', `/event/${eventId}/`, {
+            void fetchCustom('GET', `/event/${eventId}/`, {
                 onSuccess: (data) => setEventData(data),
-                onError: (err) => {setEventData(null); defaultErrorHandler(err, setPopup);},
+                onError: (err) => {setEventData(null); void defaultErrorHandler(err, setPopup);},
             });
         }
     }, [eventId]);
@@ -88,13 +88,13 @@ export default function TransactionsList() {
         if (eventId) params.append('event', eventId);
 
         // Transactions
-        fetchCustom('GET', `/transactions/?${params.toString()}`, {
+        void fetchCustom('GET', `/transactions/?${params.toString()}`, {
             onSuccess: (data) => {
                 setRowCount(data.count || 0);
                 setTransactions(data.results || []);
             },
             onError: (responseOrError) => {
-                defaultErrorHandler(responseOrError, setPopup).then();
+                void defaultErrorHandler();
                 setTransactions([]);
                 setRowCount(0);
             },
@@ -102,7 +102,7 @@ export default function TransactionsList() {
         });
 
         // Accounts
-        fetchCustom('GET', '/accounts/', {
+        void fetchCustom('GET', '/accounts/', {
             onSuccess: (data) => setAccounts(data),
             onError: () => setAccounts([]),
             // No need to setLoading here, handled above
@@ -240,7 +240,7 @@ export default function TransactionsList() {
 
         const url = `/transactions_export/?${params.toString()}`;
 
-        fetchCustom('GET', url, {
+        void fetchCustom('GET', url, {
             auth: true,
             onSuccess: async (response) => {
                 const contentType = response.headers.get('content-type') || '';
@@ -300,7 +300,7 @@ export default function TransactionsList() {
     const handleRefaToggle = () => {
         if (!eventId || !eventData) return;
         
-        fetchCustom('PATCH', `/event/${eventId}/`, {
+        void fetchCustom('PATCH', `/event/${eventId}/`, {
             body: { is_refa_done: true },
             onSuccess: (updatedEvent) => {
                 setEventData(updatedEvent);
@@ -367,7 +367,7 @@ export default function TransactionsList() {
                 >
                     {isExporting ? 'Esportazione...' : 'Esporta Bilancio (Excel)'}
                 </Button>
-                {eventId && eventData && (
+                {Boolean(eventId && eventData) && (
                     <Button
                         variant={eventData.is_refa_done ? "contained" : "outlined"}
                         color={eventData.is_refa_done ? "success" : "primary"}

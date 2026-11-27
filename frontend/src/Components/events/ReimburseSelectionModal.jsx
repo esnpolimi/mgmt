@@ -160,7 +160,7 @@ export default function ReimburseSelectionModal({open, onClose, onRefresh, event
         setItemResults({});
         setSelectedItems(makeInitialSelection(refundItems));
 
-        fetchCustom('GET', '/accounts/', {
+        void fetchCustom('GET', '/accounts/', {
             onSuccess: (results) => setAccounts(results || []),
             onError: (err) => defaultErrorHandler(err, setPopup),
             onFinally: () => setLoading(false)
@@ -176,7 +176,7 @@ export default function ReimburseSelectionModal({open, onClose, onRefresh, event
 
     const callPost = (path, body) => {
         return new Promise((resolve) => {
-            fetchCustom('POST', path, {
+            void fetchCustom('POST', path, {
                 body,
                 onSuccess: (data) => resolve({ok: true, data}),
                 onError: async (responseOrError) => {

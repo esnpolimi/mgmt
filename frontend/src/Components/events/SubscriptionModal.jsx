@@ -211,7 +211,7 @@ export default function SubscriptionModal({
                     profile_name: profileName || ''
                 }));
                 // Fetch profile data to check matricola status
-                fetchCustom("GET", `/profile/${profileId}/`, {
+                void fetchCustom("GET", `/profile/${profileId}/`, {
                     onSuccess: (profileData) => {
                         if (profileData.is_esner) {
                             setMatricolaStatus({ isMissing: false, isExpired: false });
@@ -243,7 +243,7 @@ export default function SubscriptionModal({
     }, [isEdit, subscription, profileId, profileName, event, listId]);
 
     const fetchAccounts = () => {
-        fetchCustom("GET", "/accounts/", {
+        void fetchCustom("GET", "/accounts/", {
             onSuccess: (data) => setAccounts(data),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
         });
@@ -375,7 +375,7 @@ export default function SubscriptionModal({
         setConfirmDialog({open: false, action: null, message: ''});
         setSubmitLoading(true);
         const accountId = data.account_id ? data.account_id : (originalAccountId || null);
-        fetchCustom(isEdit ? "PATCH" : "POST", `/subscription/${isEdit ? data.id + '/' : ''}`, {
+        void fetchCustom(isEdit ? "PATCH" : "POST", `/subscription/${isEdit ? data.id + '/' : ''}`, {
             body: {
                 profile: data.profile_id || null,
                 event: event.id,
@@ -451,7 +451,7 @@ export default function SubscriptionModal({
     const doDelete = () => {
         setConfirmDialog({open: false, action: null, message: ''});
         if (!isEdit || !data.id) return;
-        fetchCustom("DELETE", `/subscription/${data.id}/`, {
+        void fetchCustom("DELETE", `/subscription/${data.id}/`, {
             onSuccess: () => onClose(true, "Eliminazione avvenuta con successo"),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup)
         });

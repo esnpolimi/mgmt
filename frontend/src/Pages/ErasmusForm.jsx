@@ -336,7 +336,7 @@ export default function ErasmusForm() {
             matricola_expiration: formatDateString(computedEnd),
         };
 
-        fetchCustom("POST", '/profile/initiate-creation/', {
+        void fetchCustom("POST", '/profile/initiate-creation/', {
             body,
             auth: false,
             onSuccess: () => {
@@ -344,7 +344,7 @@ export default function ErasmusForm() {
                 setSubmitted(true);
             },
             onError: (responseOrError) => {
-                defaultErrorHandler(responseOrError, (msgObj) => {
+                void defaultErrorHandler(responseOrError, (msgObj) => {
                     setStatusMessage(msgObj);
                     if (msgObj.fieldErrors) {
                         const newErrors = {...formErrors};

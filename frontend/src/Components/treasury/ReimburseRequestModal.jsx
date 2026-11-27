@@ -23,7 +23,7 @@ export default function ReimburseRequestModal({open, onClose, requestData, onRei
         if (open) {
             // Reset to avoid out-of-range value while options are empty
             setSelectedAccount('');
-            fetchCustom('GET', '/accounts/', {
+            void fetchCustom('GET', '/accounts/', {
                 onSuccess: (data) => {
                     setAccounts(data);
                     // Set only after options are available and id exists
@@ -65,7 +65,7 @@ export default function ReimburseRequestModal({open, onClose, requestData, onRei
         if (amount && !isNaN(parseFloat(amount))) {
             payload.amount = parseFloat(amount);
         }
-        fetchCustom('PATCH', `/reimbursement_request/${requestData.id}/`, {
+        void fetchCustom('PATCH', `/reimbursement_request/${requestData.id}/`, {
             body: payload,
             onSuccess: () => {
                 onReimbursed();
@@ -79,7 +79,7 @@ export default function ReimburseRequestModal({open, onClose, requestData, onRei
     const doDelete = () => {
         setConfirmDialog({open: false, action: null, message: ''});
         setDeleting(true);
-        fetchCustom('DELETE', `/reimbursement_request/${requestData.id}/`, {
+        void fetchCustom('DELETE', `/reimbursement_request/${requestData.id}/`, {
             onSuccess: () => {
                 onReimbursed?.();
                 onClose(true);

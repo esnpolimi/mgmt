@@ -4,6 +4,21 @@ import {Alert, Box, Button, CircularProgress, Container, Typography} from '@mui/
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {fetchCustom} from '../../api/api';
 
+const WHATSAPP_CHAT_ORIGIN = 'https://chat.whatsapp.com';
+
+function sanitizeWhatsAppInviteUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return null;
+    try {
+        const parsed = new URL(rawUrl.trim());
+        if (parsed.protocol !== 'https:' || parsed.hostname !== 'chat.whatsapp.com') {
+            return null;
+        }
+        return new URL(`${parsed.pathname}${parsed.search}${parsed.hash}`, WHATSAPP_CHAT_ORIGIN).href;
+    } catch {
+        return null;
+    }
+}
+
 /**
  * Stable entry point sent by email / encoded in QR codes.
  * Resolves the event's *current* WhatsApp group link (organizers may replace it) and redirects to it.
@@ -24,14 +39,14 @@ export default function EventWhatsApp() {
         void fetchCustom('GET', `/subscription/${subscriptionId}/whatsapp/?t=${encodeURIComponent(token)}`, {
             auth: false,
             onSuccess: (data) => {
-                // only http(s): a javascript: URL here would run in the app origin
-                if (!/^https?:\/\//i.test(data?.whatsapp_group_link || '')) {
+                const safeHref = sanitizeWhatsAppInviteUrl(data?.whatsapp_group_link);
+                if (!safeHref) {
                     setStatus('unavailable');
                     return;
                 }
-                setLink(data.whatsapp_group_link);
+                setLink(safeHref);
                 setStatus('ready');
-                window.location.replace(data.whatsapp_group_link);
+                window.location.replace(safeHref);
             },
             onError: () => setStatus('unavailable'),
         });

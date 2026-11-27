@@ -21,7 +21,7 @@ export default function EventFormLogin() {
 
     useEffect(() => {
         setFetching(true);
-        fetchCustom("GET", `/event/${id}/form/`, {
+        void fetchCustom("GET", `/event/${id}/form/`, {
             auth: false,
             onSuccess: (data) => {
                 setEventData(data);
@@ -33,7 +33,7 @@ export default function EventFormLogin() {
             }
         });
         // Fetch form status for ML/WL capacity
-        fetchCustom("GET", `/event/${id}/formstatus/`, {
+        void fetchCustom("GET", `/event/${id}/formstatus/`, {
             auth: false,
             onSuccess: (data) => {
                 console.log("Form status data:", data);
@@ -60,7 +60,7 @@ export default function EventFormLogin() {
             return;
         }
         setIsLoading(true);
-        fetchCustom("POST", "/check_erasmus_email/", {
+        void fetchCustom("POST", "/check_erasmus_email/", {
             body: {email},
             auth: false,
             onSuccess: (data) => {

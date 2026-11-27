@@ -30,7 +30,7 @@ export const AuthProvider = ({children}) => {
 
     const login = (email, password) => {
         return new Promise((resolve) => {
-            fetchCustom("POST", "/login/", {
+            void fetchCustom("POST", "/login/", {
                 body: {email, password},
                 auth: false,
                 onSuccess: (results) => {
@@ -76,7 +76,7 @@ export const AuthProvider = ({children}) => {
             }
         }
         if (!skipApiCall && refreshToken && !isRefreshExpired) {
-            fetchCustom("POST", "/logout/", {
+            void fetchCustom("POST", "/logout/", {
                 auth: false,
                 body: {refresh: refreshToken} // Send refresh token for blacklisting
             });
@@ -94,7 +94,7 @@ export const AuthProvider = ({children}) => {
     const refreshAccessToken = useCallback(() => {
         if (accessToken && refreshToken) {
             const email = user?.profile?.email;
-            fetchCustom("POST", "/api/token/refresh/", {
+            void fetchCustom("POST", "/api/token/refresh/", {
                 body: {email, refresh: refreshToken}, // Send refresh token
                 auth: false,
                 onSuccess: (results) => {

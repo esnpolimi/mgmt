@@ -32,7 +32,7 @@ export default function TransactionAdd({open, onClose, account, eventId = null, 
     useEffect(() => {
         if (isEventRelated && !eventId && events.length === 0) {
             setLoadingEvents(true);
-            fetchCustom('GET', '/events/', {
+            void fetchCustom('GET', '/events/', {
                 onSuccess: (response) => setEvents(response.results || response || []),
                 onError: (err) => defaultErrorHandler(err, setPopup),
                 onFinally: () => setLoadingEvents(false)
@@ -57,7 +57,7 @@ export default function TransactionAdd({open, onClose, account, eventId = null, 
                 setSelectedAccount(account.id);
             } else {
                 setSelectedAccount('');
-                fetchCustom('GET', '/accounts/', {
+                void fetchCustom('GET', '/accounts/', {
                     onSuccess: (data) => setAccounts(data),
                     onError: () => setAccounts([]),
                 });
@@ -99,7 +99,7 @@ export default function TransactionAdd({open, onClose, account, eventId = null, 
             if (formData.created_at) body.created_at = new Date(formData.created_at).toISOString();
         }
 
-        fetchCustom('POST', '/transaction/', {
+        void fetchCustom('POST', '/transaction/', {
             body,
             onSuccess: () => onClose(true),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),

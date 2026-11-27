@@ -17,14 +17,13 @@ def apply_workbook_identity(workbook, title=None):
     """Attach association attribution metadata to an openpyxl Workbook."""
     props = getattr(workbook, "properties", None)
     if props is None:
-        return workbook
+        return
     props.creator = ORGANIZATION_NAME
     props.lastModifiedBy = PROJECT_NAME
     props.company = ORGANIZATION_NAME
     props.keywords = f"{ORGANIZATION_SHORT_NAME}, {PROJECT_FINGERPRINT_UUID}"
     if title:
         props.title = title
-    return workbook
 
 
 def build_pdf_metadata(title=None):

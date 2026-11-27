@@ -17,11 +17,11 @@ export default function TransactionsDash({limit = 3}) {
 
     const fetchData = () => {
         setLoading(true);
-        fetchCustom("GET", `/transactions/?limit=${limit}`, {
+        void fetchCustom("GET", `/transactions/?limit=${limit}`, {
             onSuccess: (data) => setData(data.results || []),
             onError: (err) => {
                 setData([]);
-                defaultErrorHandler(err, setPopup);
+                void defaultErrorHandler(err, setPopup);
             },
             onFinally: () => setLoading(false)
         });

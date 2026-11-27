@@ -57,7 +57,7 @@ export default function ContentManager() {
     }, []);
 
     const fetchWaConfig = () => {
-        fetchCustom('GET', '/content/whatsapp-config/', {
+        void fetchCustom('GET', '/content/whatsapp-config/', {
             onSuccess: (data) => {
                 setWaLink(data.whatsapp_link || '');
                 setWaLinkInput(data.whatsapp_link || '');
@@ -69,7 +69,7 @@ export default function ContentManager() {
     const handleSaveWaLink = () => {
         setWaSaving(true);
         const normalizedInput = waLinkInput.trim();
-        fetchCustom('PATCH', '/content/whatsapp-config/', {
+        void fetchCustom('PATCH', '/content/whatsapp-config/', {
             body: { whatsapp_link: normalizedInput },
             onSuccess: (data) => {
                 setWaLink(data.whatsapp_link || '');
@@ -83,7 +83,7 @@ export default function ContentManager() {
 
     const fetchSections = () => {
         setLoading(true);
-        fetchCustom("GET", "/content/sections/active_sections/", {
+        void fetchCustom("GET", "/content/sections/active_sections/", {
             onSuccess: (data) => setSections(data),
             onError: (error) => defaultErrorHandler(error, setPopup),
             onFinally: () => setLoading(false)
@@ -147,7 +147,7 @@ export default function ContentManager() {
             };
         }
 
-        fetchCustom(method, url, {
+        void fetchCustom(method, url, {
             body,
             onSuccess: () => {
                 fetchSections();
@@ -165,7 +165,7 @@ export default function ContentManager() {
     const handleLinkDelete = (linkId) => {
         if (!window.confirm("Sei sicuro di voler eliminare questo link?")) return;
 
-        fetchCustom("DELETE", `/content/links/${linkId}/`, {
+        void fetchCustom("DELETE", `/content/links/${linkId}/`, {
             onSuccess: () => {
                 fetchSections();
                 setPopup({
@@ -198,14 +198,14 @@ export default function ContentManager() {
         // Swap their order values
         Promise.all([
             new Promise((resolve, reject) => {
-                fetchCustom("PATCH", `/content/links/${currentLink.id}/`, {
+                void fetchCustom("PATCH", `/content/links/${currentLink.id}/`, {
                     body: { order: otherLink.order },
                     onSuccess: resolve,
                     onError: reject
                 });
             }),
             new Promise((resolve, reject) => {
-                fetchCustom("PATCH", `/content/links/${otherLink.id}/`, {
+                void fetchCustom("PATCH", `/content/links/${otherLink.id}/`, {
                     body: { order: currentLink.order },
                     onSuccess: resolve,
                     onError: reject
@@ -214,7 +214,7 @@ export default function ContentManager() {
         ]).then(() => {
             fetchSections();
         }).catch((error) => {
-            defaultErrorHandler(error, setPopup);
+            void defaultErrorHandler(error, setPopup);
         });
     };
 

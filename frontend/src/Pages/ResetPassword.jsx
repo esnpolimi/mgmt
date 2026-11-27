@@ -52,7 +52,7 @@ export default function ResetPassword() {
             return;
         }
 
-        fetchCustom("POST", `/api/reset-password/${uid}/${token}/`, {
+        void fetchCustom("POST", `/api/reset-password/${uid}/${token}/`, {
             body: {
                 password: password,
                 confirm_password: confirmPassword

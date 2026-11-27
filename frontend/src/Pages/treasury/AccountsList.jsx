@@ -32,10 +32,10 @@ export default function AccountsList() {
 
     const refreshAccountsData = () => {
         setLoading(true);
-        fetchCustom("GET", '/accounts/', {
+        void fetchCustom("GET", '/accounts/', {
             onSuccess: (data) => setData(data),
             onError: (responseOrError) => {
-                defaultErrorHandler(responseOrError, setPopup).then();
+                void defaultErrorHandler();
                 setData([]);
             },
             onFinally: () => setLoading(false)

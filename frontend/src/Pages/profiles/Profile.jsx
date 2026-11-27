@@ -202,7 +202,7 @@ export default function Profile() {
         user?.permissions?.includes('change_profile');
 
     const fetchFinancePerms = (email) => {
-        fetchCustom("GET", `/users/finance-permissions/?email=${encodeURIComponent(email)}`, {
+        void fetchCustom("GET", `/users/finance-permissions/?email=${encodeURIComponent(email)}`, {
                 onSuccess: (data) => setFinancePerms(data),
                 onError: () => setFinancePerms(null),
             }
@@ -216,7 +216,7 @@ export default function Profile() {
 
     const refreshProfileData = () => {
         setLoading(true);
-        fetchCustom("GET", `/profile/${id}/`, {
+        void fetchCustom("GET", `/profile/${id}/`, {
             onSuccess: (data) => {
                 setData(data);
                 setUpdatedData(data);
@@ -239,21 +239,21 @@ export default function Profile() {
     };
 
     const fetchSubscriptions = () => {
-        fetchCustom("GET", `/profile_subscriptions/${id}/`, {
+        void fetchCustom("GET", `/profile_subscriptions/${id}/`, {
             onSuccess: (data) => setSubscriptions(data),
             onError: () => setSubscriptions([]),
         });
     };
 
     const fetchGroups = () => {
-        fetchCustom("GET", "/groups/", {
+        void fetchCustom("GET", "/groups/", {
             onSuccess: (data) => setGroups(data),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
         });
     };
 
     const fetchOrganizedEvents = () => {
-        fetchCustom("GET", `/profile_events/${id}/`, {
+        void fetchCustom("GET", `/profile_events/${id}/`, {
             onSuccess: (data) => setOrganizedEvents(data),
             onError: () => setOrganizedEvents([]),
         });
@@ -261,7 +261,7 @@ export default function Profile() {
 
     const fetchReimbursementRequests = () => {
         setReimbursementsLoading(true);
-        fetchCustom("GET", `/reimbursement_requests/?profile=${id}`, {
+        void fetchCustom("GET", `/reimbursement_requests/?profile=${id}`, {
             onSuccess: (data) => setReimbursementRequests(data?.results || data || []),
             onError: () => setReimbursementRequests([]),
             onFinally: () => setReimbursementsLoading(false)
@@ -322,7 +322,7 @@ export default function Profile() {
 
     const saveESNcard = (row, values) => {
         setSaving(true);
-        fetchCustom("PATCH", `/esncard/${row.id}/`, {
+        void fetchCustom("PATCH", `/esncard/${row.id}/`, {
             body: values,
             onSuccess: () => {
                 setESNcardErrors({});
@@ -389,7 +389,7 @@ export default function Profile() {
 
     const deleteDocument = (row) => {
         setSaving(true);
-        fetchCustom("DELETE", `/document/${row.id}/`, {
+        void fetchCustom("DELETE", `/document/${row.id}/`, {
             onSuccess: () => {
                 setDocumentErrors({});
                 setPopup({message: "Documento eliminato con successo!", state: "success", id: Date.now()});
@@ -404,7 +404,7 @@ export default function Profile() {
     const createDocument = (values) => {
         setSaving(true);
         let val = {...values, profile: profile.id};
-        fetchCustom("POST", '/document/', {
+        void fetchCustom("POST", '/document/', {
             body: val,
             onSuccess: () => {
                 setDocumentErrors({});
@@ -419,7 +419,7 @@ export default function Profile() {
     /* save edited document */
     const saveDocument = (row, values) => {
         setSaving(true);
-        fetchCustom("PATCH", `/document/${row.id}/`, {
+        void fetchCustom("PATCH", `/document/${row.id}/`, {
             body: values,
             onSuccess: () => {
                 setDocumentErrors({});
@@ -489,7 +489,7 @@ export default function Profile() {
         };
         const isCurrentUserProfile = user?.profile?.id === profile?.id;
         const groupChanged = isCurrentUserProfile && updatedData.group !== data.group;
-        fetchCustom("PATCH", `/profile/${profile.id.toString()}/`, {
+        void fetchCustom("PATCH", `/profile/${profile.id.toString()}/`, {
             body,
             onSuccess: () => {
                 if (groupChanged) {
@@ -504,7 +504,7 @@ export default function Profile() {
             },
             onError: (responseOrError) => {
                 setUpdatedData(data);
-                defaultErrorHandler(responseOrError, setPopup);
+                void defaultErrorHandler(responseOrError, setPopup);
                 toggleEdit(false);
             },
             onFinally: () => setSaving(false)
@@ -531,7 +531,7 @@ export default function Profile() {
     const handleManualVerify = () => {
         if (!profile?.id) return;
         setSaving(true);
-        fetchCustom("POST", `/profile/${profile.id}/manual-verify-email/`, {
+        void fetchCustom("POST", `/profile/${profile.id}/manual-verify-email/`, {
             onSuccess: (res) => {
                 setPopup({
                     message: res?.message || "Profilo attivato manualmente.",
@@ -548,7 +548,7 @@ export default function Profile() {
     const handleResendVerification = () => {
         if (!profile?.id) return;
         setSaving(true);
-        fetchCustom("POST", `/profile/${profile.id}/resend-verification-email/`, {
+        void fetchCustom("POST", `/profile/${profile.id}/resend-verification-email/`, {
             onSuccess: (res) => {
                 setPopup({
                     message: res?.message || "Email di verifica reinviata.",
@@ -565,7 +565,7 @@ export default function Profile() {
         if (!profile) return;
         const targetEmail = profile.email;
         const enable = !(financePerms?.can_manage_casse || false); // toggle both together
-        fetchCustom("PATCH", `/users/finance-permissions/?email=${encodeURIComponent(targetEmail)}`, {
+        void fetchCustom("PATCH", `/users/finance-permissions/?email=${encodeURIComponent(targetEmail)}`, {
             body: {
                 can_manage_casse: enable,
                 can_view_casse_import: enable
@@ -586,7 +586,7 @@ export default function Profile() {
         if (!profile) return;
         const targetEmail = profile.email;
         const enable = !(financePerms?.can_manage_content || false);
-        fetchCustom("PATCH", `/users/finance-permissions/?email=${encodeURIComponent(targetEmail)}`, {
+        void fetchCustom("PATCH", `/users/finance-permissions/?email=${encodeURIComponent(targetEmail)}`, {
             body: { can_manage_content: enable },
             onSuccess: (res) => {
                 setFinancePerms(res);
@@ -909,7 +909,7 @@ export default function Profile() {
 
     const confirmDeleteProfile = () => {
         setDeletingProfile(true);
-        fetchCustom("DELETE", `/profile/${profile.id}/`, {
+        void fetchCustom("DELETE", `/profile/${profile.id}/`, {
             onSuccess: () => {
                 navigate(`/profiles/${profileType === 'ESNer' ? 'esners/' : 'erasmus/'}`);
             },
@@ -937,7 +937,7 @@ export default function Profile() {
         }
 
         setRevokingESNcard(true);
-        fetchCustom("DELETE", `/esncard/${latestESNcard.id}/`, {
+        void fetchCustom("DELETE", `/esncard/${latestESNcard.id}/`, {
             onSuccess: (res) => {
                 setPopup({
                     message: res?.message || (res?.refund_transaction_id

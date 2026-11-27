@@ -45,7 +45,7 @@ export default function TransactionModal({open, onClose, transaction}) {
 
     useEffect(() => {
         setLoading(true);
-        fetchCustom('GET', '/accounts/', {
+        void fetchCustom('GET', '/accounts/', {
             onSuccess: (results) => {
                 setAccounts(results);
                 if (transaction) {
@@ -152,7 +152,7 @@ export default function TransactionModal({open, onClose, transaction}) {
             if (removeReceipt) fd.append('remove_receipt', 'true');
             methodBody = fd;
         }
-        fetchCustom('PATCH', `/transaction/${transaction.id}/`, {
+        void fetchCustom('PATCH', `/transaction/${transaction.id}/`, {
             body: methodBody,
             onSuccess: () => onClose(true),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
@@ -180,7 +180,7 @@ export default function TransactionModal({open, onClose, transaction}) {
         setConfirmDialog({open: false, action: null, message: ''});
         setDeleting(true);
         setLoading(true);
-        fetchCustom('DELETE', `/transaction/${transaction.id}/`, {
+        void fetchCustom('DELETE', `/transaction/${transaction.id}/`, {
             onSuccess: () => onClose(true),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
             onFinally: () => {

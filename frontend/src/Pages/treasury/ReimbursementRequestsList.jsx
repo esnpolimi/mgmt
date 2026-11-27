@@ -68,13 +68,13 @@ export default function ReimbursementRequestsList() {
             params.append('dateFrom', filters.dateFrom.toISOString());
         if (filters.dateTo)
             params.append('dateTo', filters.dateTo.toISOString());
-        fetchCustom('GET', `/reimbursement_requests/?${params.toString()}`, {
+        void fetchCustom('GET', `/reimbursement_requests/?${params.toString()}`, {
             onSuccess: (data) => {
                 setRowCount(data.count || 0);
                 setRequests(data.results || []);
             },
             onError: (responseOrError) => {
-                defaultErrorHandler(responseOrError, setPopup);
+                void defaultErrorHandler(responseOrError, setPopup);
                 setRequests([]);
                 setRowCount(0);
             },

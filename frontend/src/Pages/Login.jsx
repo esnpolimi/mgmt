@@ -19,7 +19,7 @@ export default function Login() {
 
     const handleForgotPassword = () => {
         setIsLoading(true);
-        fetchCustom("POST", '/api/forgot-password/', {
+        void fetchCustom("POST", '/api/forgot-password/', {
             body: {email: email},
             auth: false,
             onSuccess: () => {

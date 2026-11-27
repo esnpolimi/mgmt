@@ -21,7 +21,7 @@ export default function MoveToListModal({open, onClose, selectedRows, event, lis
 
     const handleSubmit = () => {
         if (!selectedListId) return;
-        fetchCustom("POST", '/move-subscriptions/', {
+        void fetchCustom("POST", '/move-subscriptions/', {
             body: {
                 subscriptionIds: selectedRows.map(row => row.original.id),
                 targetListId: selectedListId,

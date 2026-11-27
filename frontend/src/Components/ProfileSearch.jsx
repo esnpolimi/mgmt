@@ -24,7 +24,7 @@ export default function ProfileSearch({
         }
         setSearchLoading(true);
         const timer = setTimeout(() => {
-            fetchCustom('GET', `/profiles/search/?q=${encodeURIComponent(searchQuery)}&valid_only=${valid_only}&esner_only=${esner_only}`, {
+            void fetchCustom('GET', `/profiles/search/?q=${encodeURIComponent(searchQuery)}&valid_only=${valid_only}&esner_only=${esner_only}`, {
                 onSuccess: (data) => setProfiles(data.results || []),
                 onError: () => setProfiles([]),
                 onFinally: () => setSearchLoading(false)

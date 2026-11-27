@@ -31,7 +31,7 @@ export default function ReimburseDepositsModal({open, onClose, event, listId, su
         setPopup(null);
 
         const fetchAccounts = () => {
-            fetchCustom("GET", "/accounts/", {
+            void fetchCustom("GET", "/accounts/", {
                 onSuccess: (data) => setAccounts(data),
                 onError: (err) => defaultErrorHandler(err, setPopup),
             });
@@ -45,7 +45,7 @@ export default function ReimburseDepositsModal({open, onClose, event, listId, su
             return;
         }
 
-        fetchCustom("GET", `/reimbursable_deposits/?event=${event.id}&list=${listId}`, {
+        void fetchCustom("GET", `/reimbursable_deposits/?event=${event.id}&list=${listId}`, {
             onSuccess: (data) => {
                 setSubscriptions(data);
                 setSelectedSubs([]);
@@ -92,7 +92,7 @@ export default function ReimburseDepositsModal({open, onClose, event, listId, su
     const doSubmit = () => {
         setConfirmDialog({open: false, action: null, message: ''});
         setSubmitting(true);
-        fetchCustom("POST", "/reimburse_deposits/", {
+        void fetchCustom("POST", "/reimburse_deposits/", {
             body: {
                 event: event.id,
                 subscription_ids: selectedSubs,

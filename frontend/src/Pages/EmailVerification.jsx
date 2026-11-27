@@ -13,7 +13,7 @@ export default function EmailVerification() {
 
     useEffect(() => {
         if (uid && token) {
-            fetchCustom('GET', `/api/profile/verify-email/${uid}/${token}/`, {
+            void fetchCustom('GET', `/api/profile/verify-email/${uid}/${token}/`, {
                 auth: false,
                 onSuccess: (results) => setStatusMessage({message: results.message, state: 'success'}),
                 onError: (responseOrError) => defaultErrorHandler(responseOrError, (msgObj) => setStatusMessage(msgObj)),

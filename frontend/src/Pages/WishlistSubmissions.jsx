@@ -27,7 +27,7 @@ export default function WishlistSubmissions() {
     });
 
     useEffect(() => {
-        load();
+        void load();
     }, []);
 
     const updateStatus = (item, status) => fetchCustom('PATCH', '/content/wishlist-submissions/', {

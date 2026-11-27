@@ -20,7 +20,8 @@ class ProjectIdentityTests(SimpleTestCase):
         self.assertEqual(PROJECT_FINGERPRINT_UUID, "05ae73c8-a6be-51f0-95fe-3836a186e101")
 
     def test_apply_workbook_identity_sets_metadata(self):
-        wb = apply_workbook_identity(Workbook(), title="Test Export")
+        wb = Workbook()
+        apply_workbook_identity(wb, title="Test Export")
         self.assertEqual(wb.properties.creator, ORGANIZATION_NAME)
         self.assertEqual(wb.properties.lastModifiedBy, PROJECT_NAME)
         self.assertEqual(wb.properties.company, ORGANIZATION_NAME)

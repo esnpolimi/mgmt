@@ -2204,11 +2204,11 @@ export default function EventModal({open, event, isEdit, onClose}) {
         const method = isEdit ? "PATCH" : "POST";
         const url = isEdit ? `/event/${dataRef.current.id}/` : '/event/';
 
-        fetchCustom(method, url, {
+        void fetchCustom(method, url, {
             body: payload,
             onSuccess: () => onClose(true),
             onError: (err) => {
-                defaultErrorHandler(err, setPopup).then(() => {
+                void defaultErrorHandler(err, setPopup).then(() => {
                     scrollUp()
                 });
             },
@@ -2218,10 +2218,10 @@ export default function EventModal({open, event, isEdit, onClose}) {
 
     const handleDelete = () => {
         setDeleting(true);
-        fetchCustom("DELETE", `/event/${dataRef.current.id}/`, {
+        void fetchCustom("DELETE", `/event/${dataRef.current.id}/`, {
             onSuccess: () => onClose(true, 'deleted'),
             onError: (err) => {
-                defaultErrorHandler(err, setPopup).then(() => {
+                void defaultErrorHandler(err, setPopup).then(() => {
                     scrollUp();
                 });
             },

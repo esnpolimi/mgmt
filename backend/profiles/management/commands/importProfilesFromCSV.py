@@ -397,7 +397,8 @@ class Command(BaseCommand):
                 os.makedirs(export_dir, exist_ok=True)
 
             # Create a workbook and worksheet
-            wb = apply_workbook_identity(Workbook(), title="Profiles Export")
+            wb = Workbook()
+            apply_workbook_identity(wb, title="Profiles Export")
             ws = wb.active
             ws.title = "Profiles"
 

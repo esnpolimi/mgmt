@@ -16,7 +16,7 @@ export default function AccountsDash() {
 
     const fetchData = () => {
         setLoading(true);
-        fetchCustom("GET", '/accounts/', {
+        void fetchCustom("GET", '/accounts/', {
             onSuccess: (data) => setData(data),
             onError: (err) => defaultErrorHandler(err, setPopup),
             onFinally: () => setLoading(false)

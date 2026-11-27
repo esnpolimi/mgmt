@@ -59,7 +59,7 @@ export default function Home() {
 
     const fetchAccounts = () => {
         setCasseLoading(true);
-        fetchCustom("GET", "/accounts/", {
+        void fetchCustom("GET", "/accounts/", {
             onSuccess: (data) => setAccounts(data),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
             onFinally: () => setCasseLoading(false)
@@ -67,7 +67,7 @@ export default function Home() {
     };
 
     const fetchDynamicContent = () => {
-        fetchCustom("GET", "/content/sections/active_sections/", {
+        void fetchCustom("GET", "/content/sections/active_sections/", {
             onSuccess: (data) => {
                 const sections = Array.isArray(data) ? data : [];
                 const reimbursementLink = {
@@ -109,7 +109,7 @@ export default function Home() {
     };
 
     const confirmAction = () => {
-        fetchCustom("PATCH", `/account/${selectedAccount.id}/`, {
+        void fetchCustom("PATCH", `/account/${selectedAccount.id}/`, {
             body: {status: actionType === "open" ? "open" : "closed"},
             onSuccess: () => {
                 fetchAccounts();

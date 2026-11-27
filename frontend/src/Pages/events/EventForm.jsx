@@ -264,7 +264,7 @@ export default function EventForm() {
                 bodyPayload.external_whatsapp_number = combinedWhatsapp;
             }
         }
-        fetchCustom("POST", `/event/${eventData.id}/formsubmit/`, {
+        void fetchCustom("POST", `/event/${eventData.id}/formsubmit/`, {
             body: bodyPayload,
             auth: false,
             // NOTE: fetchCustom should detect FormData and avoid JSON stringify / set content-type

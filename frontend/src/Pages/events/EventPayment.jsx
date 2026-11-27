@@ -57,7 +57,7 @@ export default function EventPayment() {
         }
 
         let canceled = false;
-        (async () => {
+        void (async () => {
             try {
                 setStatus('init');
                 setMessage('Checking payment status...');
@@ -118,7 +118,7 @@ export default function EventPayment() {
         if (status !== 'init') return;
 
         let canceled = false;
-        (async () => {
+        void (async () => {
             try {
                 setMessage('Loading payment widget...');
                 await loadScript('https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js');
@@ -153,7 +153,7 @@ export default function EventPayment() {
                     if (type === 'success') {
                         setStatus('processing');
                         setMessage('Finalizing payment...');
-                        fetchCustom('POST', `/subscription/${subscriptionId}/process_payment/`, {
+                        void fetchCustom('POST', `/subscription/${subscriptionId}/process_payment/`, {
                             auth: false,
                             body: {t: accessToken},
                             onSuccess: (resp) => {

@@ -88,7 +88,7 @@ export default function Event() {
     useEffect(() => {
         setLoading(true);
         const eventId = id || eventFromState?.id;
-        fetchCustom("GET", `/event/${eventId}/`, {
+        void fetchCustom("GET", `/event/${eventId}/`, {
             onSuccess: (data) => setData(data),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
             onFinally: () => setLoading(false)
@@ -97,12 +97,12 @@ export default function Event() {
 
     const refreshEventData = () => {
         setLoading(true);
-        fetchCustom("GET", `/event/${data.id}/`, {
+        void fetchCustom("GET", `/event/${data.id}/`, {
             onSuccess: (data) => {
                 setData(data);
             },
             onError: (responseOrError) => {
-                defaultErrorHandler(responseOrError, setPopup).then();
+                void defaultErrorHandler();
                 navigate('/events/');
             },
             onFinally: () => setLoading(false)
@@ -259,6 +259,8 @@ export default function Event() {
         const url = window.location.origin + `/event/${data.id}/formlogin/`;
         navigator.clipboard.writeText(url).then(() => {
             setPopup({message: "Link del form copiato!", state: "success", id: Date.now()});
+        }).catch(() => {
+            setPopup({message: "Impossibile copiare il link del form.", state: "error", id: Date.now()});
         });
     };
 
@@ -338,7 +340,7 @@ export default function Event() {
                             // fall through to defaultErrorHandler
                         }
                     }
-                    defaultErrorHandler(err, setPopup);
+                    void defaultErrorHandler(err, setPopup);
                 }
             });
             return;
@@ -374,7 +376,7 @@ export default function Event() {
             },
             onError: (err) => {
                 setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
-                defaultErrorHandler(err, setPopup);
+                void defaultErrorHandler(err, setPopup);
             }
         });
     };
