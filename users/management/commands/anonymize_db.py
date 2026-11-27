@@ -1,6 +1,6 @@
 import contextlib
+import hashlib
 import os
-import random
 import re
 import secrets
 import unicodedata
@@ -13,6 +13,7 @@ from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.models import Session
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
+from django.db.models import Case, CharField, Value, When
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
@@ -69,9 +70,15 @@ def _slugify_ascii(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", normalized.lower())
 
 
+def _deterministic_int(key: str) -> int:
+    digest = hashlib.sha256(key.encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big")
+
+
 def _fake_identity(seed: int, item_id: int) -> tuple[str, str]:
-    rng = random.Random(f"{seed}:identity:{item_id}")
-    return rng.choice(FIRST_NAMES), rng.choice(SURNAMES)
+    first = FIRST_NAMES[_deterministic_int(f"{seed}:first:{item_id}") % len(FIRST_NAMES)]
+    last = SURNAMES[_deterministic_int(f"{seed}:last:{item_id}") % len(SURNAMES)]
+    return first, last
 
 
 def _build_email(first_name: str, surname: str, profile_id: int, is_esner: bool) -> str:
@@ -83,8 +90,8 @@ def _build_email(first_name: str, surname: str, profile_id: int, is_esner: bool)
 
 
 def _fake_phone_digits(seed: int, item_id: int, salt: str) -> str:
-    rng = random.Random(f"{seed}:{salt}:{item_id}")
-    return f"3{rng.randint(100000000, 999999999)}"
+    digits = 100000000 + (_deterministic_int(f"{seed}:{salt}:{item_id}") % 900000000)
+    return f"3{digits}"
 
 
 def _anonymize_json_payload(
@@ -138,41 +145,35 @@ def _anonymize_json_payload(
     return cleaned
 
 
-def _get_user_fk_targets() -> list[tuple[str, str]]:
-    """Discover all concrete DB (table, column) pairs referencing users_user or Profile.email."""
-    targets: list[tuple[str, str]] = [(User._meta.db_table, User._meta.pk.column)]
+def _get_user_fk_targets() -> list[tuple[type, str]]:
+    """Discover all concrete Django (model, field_attname) pairs referencing User or Profile.email."""
+    targets: list[tuple[type, str]] = [(User, User._meta.pk.attname)]
 
     for model in apps.get_models(include_auto_created=True):
         for field in model._meta.concrete_fields:
             rel_model = getattr(field, "related_model", None)
             if rel_model is User:
-                targets.append((model._meta.db_table, field.column))
+                targets.append((model, field.attname))
             elif rel_model is Profile and getattr(field, "to_fields", None) == ["email"]:
-                targets.append((model._meta.db_table, field.column))
+                targets.append((model, field.attname))
 
     # Deduplicate while preserving order
     return list(dict.fromkeys(targets))
 
 
-def _chunked_case_update(cursor, table: str, column: str, mapping: dict[str, str], chunk_size: int = 200) -> None:
-    """Update column values using parameterized CASE statements in chunks."""
+def _chunked_case_update(model, field_name: str, mapping: dict[str, str], chunk_size: int = 200) -> None:
+    """Update column values using parameterized Django ORM CASE statements in chunks."""
     if not mapping:
         return
-    quote = connection.ops.quote_name
-    quoted_table = quote(table)
-    quoted_col = quote(column)
     items = list(mapping.items())
 
     for idx in range(0, len(items), chunk_size):
         chunk = items[idx : idx + chunk_size]
-        when_clauses = " ".join(["WHEN %s THEN %s"] * len(chunk))
-        in_placeholders = ", ".join(["%s"] * len(chunk))
-        sql = f"UPDATE {quoted_table} SET {quoted_col} = CASE {quoted_col} {when_clauses} END WHERE {quoted_col} IN ({in_placeholders})"
-        params = []
-        for old_val, new_val in chunk:
-            params.extend([old_val, new_val])
-        params.extend([old_val for old_val, _ in chunk])
-        cursor.execute(sql, params)
+        old_vals = [old_val for old_val, _ in chunk]
+        whens = [When(**{field_name: old_val}, then=Value(new_val)) for old_val, new_val in chunk]
+        model._default_manager.filter(**{f"{field_name}__in": old_vals}).update(
+            **{field_name: Case(*whens, output_field=CharField())}
+        )
 
 
 @contextlib.contextmanager
@@ -376,8 +377,8 @@ class Command(BaseCommand):
             profile.surname = surname
 
             if profile.birthdate is not None:
-                rng = random.Random(f"{seed}:birthdate:{profile.id}")
-                profile.birthdate = date(1996, 1, 1) + timedelta(days=rng.randint(0, 3650))
+                offset = _deterministic_int(f"{seed}:birthdate:{profile.id}") % 3651
+                profile.birthdate = date(1996, 1, 1) + timedelta(days=offset)
 
             old_phone = profile.phone_number
             old_wa = profile.whatsapp_number
@@ -390,8 +391,9 @@ class Command(BaseCommand):
                     profile.whatsapp_number = _fake_phone_digits(seed, profile.id, "wa")
 
             if profile.domicile:
-                rng = random.Random(f"{seed}:domicile:{profile.id}")
-                profile.domicile = f"{rng.choice(STREETS)} {rng.randint(1, 180)}, Milano"
+                street = STREETS[_deterministic_int(f"{seed}:street:{profile.id}") % len(STREETS)]
+                civic = 1 + (_deterministic_int(f"{seed}:civic:{profile.id}") % 180)
+                profile.domicile = f"{street} {civic}, Milano"
 
             if profile.person_code:
                 profile.person_code = f"{90000000 + person_code_seq:08d}"
@@ -423,7 +425,9 @@ class Command(BaseCommand):
 
             existing_tables = set(connection.introspection.table_names())
             user_fk_targets = [
-                (tbl, col) for tbl, col in _get_user_fk_targets() if tbl in existing_tables
+                (mdl, field_name)
+                for mdl, field_name in _get_user_fk_targets()
+                if mdl._meta.db_table in existing_tables
             ]
 
             user_old_to_tmp = {
@@ -433,16 +437,15 @@ class Command(BaseCommand):
                 tmp_email_by_pid[pid]: new_email_by_pid[pid] for _, pid in user_rows if pid in new_email_by_pid
             }
 
-            with connection.cursor() as cursor:
-                # Pass 1: move Profile.email and User FK/PK references to unique temporary values
-                _chunked_case_update(cursor, Profile._meta.db_table, "email", old_to_tmp_profile_email)
-                for tbl, col in user_fk_targets:
-                    _chunked_case_update(cursor, tbl, col, user_old_to_tmp)
+            # Pass 1: move Profile.email and User FK/PK references to unique temporary values
+            _chunked_case_update(Profile, "email", old_to_tmp_profile_email)
+            for mdl, field_name in user_fk_targets:
+                _chunked_case_update(mdl, field_name, user_old_to_tmp)
 
-                # Pass 2: move to final anonymized emails
-                _chunked_case_update(cursor, Profile._meta.db_table, "email", tmp_to_new_profile_email)
-                for tbl, col in user_fk_targets:
-                    _chunked_case_update(cursor, tbl, col, user_tmp_to_new)
+            # Pass 2: move to final anonymized emails
+            _chunked_case_update(Profile, "email", tmp_to_new_profile_email)
+            for mdl, field_name in user_fk_targets:
+                _chunked_case_update(mdl, field_name, user_tmp_to_new)
 
         stats["profiles_anonymized"] = len(profiles)
 

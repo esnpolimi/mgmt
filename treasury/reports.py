@@ -142,7 +142,8 @@ def build_accounts_workbook(start_dt, end_dt, report_date):
         "Note",
     ]
 
-    wb = apply_workbook_identity(Workbook(), title="Treasury Accounts Report")
+    wb = Workbook()
+    apply_workbook_identity(wb, title="Treasury Accounts Report")
     ws = wb.active
     ws.title = "Casse"
     _write_headers(ws, headers)
@@ -232,7 +233,8 @@ def build_transactions_workbook(start_dt, end_dt, tz):
         "Receipt Link",
     ]
 
-    wb = apply_workbook_identity(Workbook(), title="Treasury Transactions Report")
+    wb = Workbook()
+    apply_workbook_identity(wb, title="Treasury Transactions Report")
     ws = wb.active
     ws.title = "Transazioni"
     _write_headers(ws, headers)
