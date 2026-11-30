@@ -1,5 +1,6 @@
 from django.urls import path
 from treasury import views
+from treasury.sumup_refunds import sumup_refunds
 
 urlpatterns = [
     path('esncard_emission/',views.esncard_emission),
@@ -17,6 +18,7 @@ urlpatterns = [
     path('reimburse_deposits/', views.reimburse_deposits),
     path('reimbursable_deposits/', views.reimbursable_deposits),
     path('reimburse_quota/', views.reimburse_quota),
+    path('sumup/refunds/<int:subscription_id>/', sumup_refunds),
     path('transactions_export/', views.transactions_export),
     path('reports/accounts/', views.treasury_accounts_report),
     path('reports/transactions/', views.treasury_transactions_report),

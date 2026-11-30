@@ -137,6 +137,7 @@ Base path: /backend/
 - GET /reimbursable_deposits/
 - POST /reimburse_deposits/
 - POST /reimburse_quota/
+- GET|POST /sumup/refunds/<subscription_id>/ (Board only)
 
 ## 4. Permission Model
 
@@ -214,6 +215,32 @@ Unified UI Orchestration (single icon):
 3. flow is not cross-endpoint atomic: partial success is possible
 4. on partial success, each item keeps its own state and can be retried
 5. per-item error reason is propagated to client for guided retry
+
+Digital SumUp refunds are a separate Board-only action in the individual subscription
+refund dialog. The Board selects quota, deposit and/or services; the backend
+uses the recorded payment amounts and sends a partial refund to the original
+payment method. It creates the corresponding negative treasury transactions only
+after SumUp confirms the request. Cash and other non-SumUp payments remain manual.
+The dialog explains that the amount will be refunded to the payment method used
+by the participant.
+
+Only payments whose individual treasury entries were recorded with their SumUp
+transaction ID and original amount/type are eligible. Earlier untracked payments,
+modified payments, unmatched provider amounts and refunds made outside the
+application are rejected for manual investigation. No historical records are
+automatically attributed. A SumUp API key with refund and transaction-read
+permissions, the merchant code, and an open SumUp account with sufficient balance
+are required. Deployments must apply the model migrations using the project's
+documented deployment process.
+
+An in-flight or uncertain refund is persisted as `pending` and blocks further
+refunds and subscription payment edits. Administrators can inspect the immutable
+SumUp refund record in Django admin. If a timeout or database failure occurs,
+check both SumUp and the treasury ledger; do not retry until an administrator has
+reconciled the outcome. The application does not automatically resolve uncertain
+refunds. A confirmed rejection does not lock the subscription; an unknown
+result (including HTTP 5xx) leaves the refund pending and blocks retries.
+Test with a separate SumUp sandbox account before enabling real refunds.
 
 ### 5.5 SumUp Online Payments
 

@@ -135,12 +135,14 @@ def log_in(request):
     return Response(serializer.errors, status=400)
 @api_view(['POST'])
 def log_out(request):
-    refresh_token = request.data.get("refresh")
+    refresh_token = request.COOKIES.get('refresh_token') or request.data.get('refresh')
     if refresh_token:
         try:
             token = RefreshToken(refresh_token)
             token.blacklist()
-        except Exception as e:
+        except TokenError:
+            logger.info("Logout with an already blacklisted/expired refresh token")  # benign: double logout, multiple tabs
+        except Exception:
             logger.exception("Error blacklisting token")
     response = Response({'detail': 'Log out avvenuto con successo'}, status=200)
     response.delete_cookie('refresh_token')

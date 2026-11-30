@@ -37,3 +37,9 @@ docker exec -i 07a4261331d9 mysql -u user -ppassword newgest < preserved_tables.
 # If in powershell
 Get-Content preserved_tables.sql | docker exec -i 07a4261331d9 mysql -u user -ppassword newgest 
 ```
+
+## Anonymize imported local database
+After importing a server dump into your local `newgest` database, run the anonymization command before testing (see [README_Scripts.md](README_Scripts.md#anonymize-imported-local-database-gdpr-compliance-for-local-testing)):
+```bash
+docker compose -f local.yml exec backend python manage.py anonymize_db
+```

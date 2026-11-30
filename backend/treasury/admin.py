@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.utils.html import format_html
-from treasury.models import ESNcard, Transaction, Account, Settings, ReimbursementRequest
+from treasury.models import ESNcard, Transaction, Account, Settings, ReimbursementRequest, SumUpRefund
 
 
 @admin.register(Settings)
@@ -76,7 +76,7 @@ class TransactionAdmin(admin.ModelAdmin):
         'subscription__profile__surname',
     )
     date_hierarchy = 'created_at'
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at', 'sumup_transaction_id', 'sumup_original_amount', 'sumup_original_type')
     ordering = ('-created_at',)
     list_per_page = 50
 
@@ -171,6 +171,20 @@ class TransactionAdmin(admin.ModelAdmin):
             ])
         return response
     export_selected.short_description = "Export selected transactions to CSV"
+
+
+@admin.register(SumUpRefund)
+class SumUpRefundAdmin(admin.ModelAdmin):
+    list_display = ('id', 'subscription', 'sumup_transaction_id', 'amount', 'status', 'executor', 'created_at')
+    readonly_fields = ('subscription', 'sumup_transaction_id', 'executor', 'account', 'items', 'amount', 'status', 'notes', 'created_at')
+    list_filter = ('status',)
+    ordering = ('-created_at',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(ReimbursementRequest)

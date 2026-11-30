@@ -3122,3 +3122,777 @@ class SubscriptionPaidAtTests(EventsBaseTestCase):
 		account_b.refresh_from_db()
 		self.assertEqual(account_a.balance, 0)
 		self.assertEqual(account_b.balance, 10)
+
+
+def _create_coordination_event(*, sections=("polimi", "bocconi"), capacity=1, waiting_capacity=1, **kwargs):
+	"""Create a coordination event with one Main List per section, a Waiting List and a Form List."""
+	kwargs.setdefault("enable_form", True)
+	kwargs.setdefault("is_allow_external", True)
+	event = _create_event(is_coordination=True, **kwargs)
+	section_lists = {}
+	for order, code in enumerate(sections):
+		lst = EventList.objects.create(
+			name=f"Main List - {code.title()}", capacity=capacity, is_main_list=True,
+			section=code, display_order=order,
+		)
+		lst.events.add(event)
+		section_lists[code] = lst
+	waiting = _create_event_list(event, name="Waiting List", capacity=waiting_capacity,
+								 is_main_list=False, is_waiting_list=True)
+	form_list = _create_event_list(event, name="Form List", capacity=0, is_main_list=False)
+	return event, section_lists, waiting, form_list
+
+
+class CoordinationEventTests(EventsBaseTestCase):
+	"""Evento di coordinamento: one Main List per section, routing by Subscription.section."""
+
+	def _creator(self, email="coord-creator@esnpolimi.it"):
+		user = _create_user(_create_profile(email))
+		user.user_permissions.add(self.perm_add_event, self.perm_change_event)
+		self.authenticate(user)
+		return user
+
+	def _office_staff(self, email="coord-office@esnpolimi.it"):
+		staff = _create_user(_create_profile(email))
+		staff.user_permissions.add(self.perm_add_subscription, self.perm_change_subscription, self.perm_change_event)
+		self.authenticate(staff)
+		return staff
+
+	def _create_payload(self, **overrides):
+		payload = {
+			"name": "Coordination Event",
+			"date": "2026-06-01",
+			"subscription_start_date": "2026-05-01T00:00:00Z",
+			"subscription_end_date": "2026-05-31T23:59:59Z",
+			"is_coordination": True,
+			"form_programmed_open_time": None,
+			"lists": [
+				{"name": "Polimi", "capacity": 10, "is_main_list": True, "section": "polimi"},
+				{"name": "Bicocca", "capacity": 5, "is_main_list": True, "section": "bicocca"},
+				{"name": "Waiting List", "capacity": 3, "is_waiting_list": True},
+			],
+		}
+		payload.update(overrides)
+		return payload
+
+	def _submit(self, event, email, **extra):
+		data = {"email": email, "form_data": {}, "external_first_name": "Ext", "external_last_name": email.split("@")[0]}
+		data.update(extra)
+		return self.client.post(f"/backend/event/{event.pk}/formsubmit/", data, format="json")
+
+	# --- Creation -------------------------------------------------------------------------
+
+	def test_creation_requires_permission(self):
+		self.authenticate(_create_user(_create_profile("coord-noperm@esnpolimi.it")))
+		response = self.client.post("/backend/event/", self._create_payload(), format="json")
+		self.assertEqual(response.status_code, 403)
+
+	def test_creation_builds_section_waiting_and_form_lists(self):
+		self._creator()
+		response = self.client.post("/backend/event/", self._create_payload(enable_form=False), format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		event = Event.objects.get(name="Coordination Event")
+		self.assertTrue(event.is_coordination)
+		self.assertTrue(event.enable_form)  # forced
+		self.assertTrue(event.is_allow_external)  # forced
+		sections = {lst.section: lst for lst in event.lists.filter(is_main_list=True)}
+		self.assertEqual(set(sections), {"polimi", "bicocca"})
+		self.assertEqual(sections["polimi"].name, "Main List - Polimi")  # name fixed from the section
+		self.assertEqual(sections["bicocca"].capacity, 5)
+		self.assertEqual(event.lists.filter(is_waiting_list=True).count(), 1)
+		form_list = event.lists.get(name="Form List")
+		self.assertEqual(form_list.capacity, 18)  # default: sum of all section lists + waiting list
+
+	def test_creation_accepts_custom_lists(self):
+		self._creator()
+		payload = self._create_payload()
+		payload["lists"].append({"name": "Staff", "capacity": 4})
+		response = self.client.post("/backend/event/", payload, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		custom = EventList.objects.get(name="Staff", events__name="Coordination Event")
+		self.assertFalse(custom.is_main_list)
+		self.assertIsNone(custom.section)
+
+	def test_creation_rejects_invalid_list_layouts(self):
+		self._creator()
+		invalid_layouts = {
+			"duplicate section": [
+				{"name": "Section", "capacity": 1, "is_main_list": True, "section": "polimi"},
+				{"name": "Section", "capacity": 1, "is_main_list": True, "section": "polimi"},
+				{"name": "Waiting List", "capacity": 1, "is_waiting_list": True},
+			],
+			"unknown section": [
+				{"name": "Section", "capacity": 1, "is_main_list": True, "section": "harvard"},
+				{"name": "Waiting List", "capacity": 1, "is_waiting_list": True},
+			],
+			"main list without section": [
+				{"name": "Main List", "capacity": 1, "is_main_list": True},
+				{"name": "Waiting List", "capacity": 1, "is_waiting_list": True},
+			],
+			"missing waiting list": [
+				{"name": "Section", "capacity": 1, "is_main_list": True, "section": "polimi"},
+			],
+			"two waiting lists": [
+				{"name": "Section", "capacity": 1, "is_main_list": True, "section": "polimi"},
+				{"name": "Waiting List", "capacity": 1, "is_waiting_list": True},
+				{"name": "Waiting 2", "capacity": 1, "is_waiting_list": True},
+			],
+			"custom list with section": [
+				{"name": "Section", "capacity": 1, "is_main_list": True, "section": "polimi"},
+				{"name": "Waiting List", "capacity": 1, "is_waiting_list": True},
+				{"name": "Staff", "capacity": 1, "section": "bocconi"},
+			],
+			"no sections": [
+				{"name": "Waiting List", "capacity": 1, "is_waiting_list": True},
+			],
+		}
+		for label, lists in invalid_layouts.items():
+			with self.subTest(label):
+				response = self.client.post("/backend/event/", self._create_payload(lists=lists), format="json")
+				self.assertEqual(response.status_code, 400, response.data)
+		self.assertFalse(Event.objects.filter(name="Coordination Event").exists())
+
+	def test_creation_rejects_shared_lists(self):
+		self._creator()
+		other = _create_event(name="Other Event")
+		shared = _create_event_list(other)
+		payload = self._create_payload()
+		payload["lists"].append({"id": shared.pk, "name": shared.name, "capacity": 100})
+		response = self.client.post("/backend/event/", payload, format="json")
+		self.assertEqual(response.status_code, 400)
+
+	def test_normal_event_rejects_section(self):
+		self._creator()
+		response = self.client.post("/backend/event/", {
+			"name": "Normal Event",
+			"date": "2026-06-01",
+			"subscription_start_date": "2026-05-01T00:00:00Z",
+			"subscription_end_date": "2026-05-31T23:59:59Z",
+			"lists": [{"name": "Main List", "capacity": 10, "is_main_list": True, "section": "polimi"}],
+		}, format="json")
+		self.assertEqual(response.status_code, 400)
+
+	def test_is_coordination_cannot_change_after_creation(self):
+		self._creator()
+		normal = _create_event(name="Normal Event")
+		_create_event_list(normal)
+		coordination, _, _, _ = _create_coordination_event(name="Coord Event")
+
+		to_coord = self.client.patch(f"/backend/event/{normal.pk}/", {"is_coordination": True}, format="json")
+		to_normal = self.client.patch(f"/backend/event/{coordination.pk}/", {"is_coordination": False}, format="json")
+
+		self.assertEqual(to_coord.status_code, 400)
+		self.assertEqual(to_normal.status_code, 400)
+		normal.refresh_from_db()
+		coordination.refresh_from_db()
+		self.assertFalse(normal.is_coordination)
+		self.assertTrue(coordination.is_coordination)
+
+	def test_patch_keeps_sections_and_adds_section(self):
+		self._creator()
+		event, section_lists, waiting, form_list = _create_coordination_event(name="Coord Patch")
+		lists = [
+			{"id": section_lists["polimi"].pk, "name": "x", "capacity": 4, "is_main_list": True, "section": "polimi"},
+			{"id": section_lists["bocconi"].pk, "name": "x", "capacity": 1, "is_main_list": True, "section": "bocconi"},
+			{"id": None, "name": "Iulm", "capacity": 2, "is_main_list": True, "section": "iulm"},
+			{"id": waiting.pk, "name": "Waiting List", "capacity": 1, "is_waiting_list": True},
+			{"id": form_list.pk, "name": "Form List", "capacity": 0},
+		]
+		response = self.client.patch(f"/backend/event/{event.pk}/", {"lists": lists}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		section_lists["polimi"].refresh_from_db()
+		self.assertEqual(section_lists["polimi"].capacity, 4)
+		self.assertEqual(section_lists["polimi"].name, "Main List - Polimi")
+		self.assertTrue(event.lists.filter(section="iulm", name="Main List - Iulm").exists())
+
+	# --- Public form ----------------------------------------------------------------------
+
+	def test_form_view_exposes_sections(self):
+		event, _, _, _ = _create_coordination_event()
+		response = self.client.get(f"/backend/event/{event.pk}/form/")
+		self.assertEqual(response.status_code, 200)
+		self.assertTrue(response.data["is_coordination"])
+		self.assertEqual(response.data["sections"], [
+			{"code": "polimi", "label": "Polimi"}, {"code": "bocconi", "label": "Bocconi"},
+		])
+
+	def test_form_status_reports_full_sections(self):
+		_create_account("SumUp", user=_create_user(_create_profile("coord-status@esnpolimi.it")))
+		event, section_lists, _, _ = _create_coordination_event()
+		Subscription.objects.create(external_name="A B", event=event, list=section_lists["polimi"], section="polimi")
+
+		response = self.client.get(f"/backend/event/{event.pk}/formstatus/")
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data["sections_full"], {"polimi": True, "bocconi": False})
+		self.assertFalse(response.data["main_list_full"])
+
+	def test_form_submit_requires_valid_section(self):
+		event, _, _, _ = _create_coordination_event()
+		missing = self._submit(event, "nosection@uni.it")
+		invalid = self._submit(event, "badsection@uni.it", section="bicocca")  # not part of this event
+
+		self.assertEqual(missing.status_code, 400)
+		self.assertEqual(missing.data["error"], "Section is required")
+		self.assertEqual(invalid.status_code, 400)
+		self.assertEqual(invalid.data["error"], "Invalid section")
+		self.assertFalse(Subscription.objects.filter(event=event).exists())
+
+	def test_form_submit_external_lands_in_form_list_with_section(self):
+		event, _, _, form_list = _create_coordination_event(cost=10)
+		response = self._submit(event, "external@unibocconi.it", section="bocconi")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		sub = Subscription.objects.get(pk=response.data["subscription_id"])
+		self.assertEqual(sub.list, form_list)
+		self.assertEqual(sub.section, "bocconi")
+		self.assertIsNone(sub.profile)
+
+	def test_free_form_subscription_goes_to_section_list(self):
+		"""Free coordination events place form subscribers immediately: no manual move needed."""
+		event, section_lists, waiting, form_list = _create_coordination_event()
+		response = self._submit(event, "free@uni.it", section="polimi")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertEqual(response.data["assigned_list"], "Main List - Polimi")
+		sub = Subscription.objects.get(pk=response.data["subscription_id"])
+		self.assertEqual(sub.list, section_lists["polimi"])
+		self.assertIn("Main List - Polimi", mail.outbox[0].alternatives[0][0])
+
+	def test_free_form_subscription_overflows_to_waiting_then_form_list(self):
+		event, section_lists, waiting, form_list = _create_coordination_event()
+		first = self._submit(event, "free1@uni.it", section="polimi")
+		second = self._submit(event, "free2@uni.it", section="polimi")
+		third = self._submit(event, "free3@uni.it", section="polimi")
+
+		self.assertEqual(first.data["assigned_list"], "Main List - Polimi")
+		self.assertEqual(second.data["assigned_list"], "Waiting List")
+		self.assertEqual(Subscription.objects.get(pk=second.data["subscription_id"]).list, waiting)
+		self.assertEqual(Subscription.objects.get(pk=third.data["subscription_id"]).list, form_list)
+
+	def test_free_form_subscription_hides_list_when_notify_list_off(self):
+		event, section_lists, _, _ = _create_coordination_event(notify_list=False)
+		response = self._submit(event, "quiet@uni.it", section="bocconi")
+
+		self.assertEqual(response.data["assigned_list"], "")
+		self.assertEqual(Subscription.objects.get(pk=response.data["subscription_id"]).list, section_lists["bocconi"])
+		self.assertNotIn("Main List - Bocconi", mail.outbox[0].alternatives[0][0])
+
+	def test_paid_form_subscription_waits_in_form_list(self):
+		event, _, _, form_list = _create_coordination_event(cost=10)
+		response = self._submit(event, "paid@uni.it", section="polimi")
+		self.assertEqual(Subscription.objects.get(pk=response.data["subscription_id"]).list, form_list)
+
+	def test_free_normal_event_form_subscription_unchanged(self):
+		"""The immediate placement applies only to coordination events."""
+		event = _create_event(enable_form=True, is_allow_external=True)
+		_create_event_list(event, name="Main List", capacity=10)
+		form_list = _create_event_list(event, name="Form List", is_main_list=False)
+		response = self._submit(event, "normal@uni.it")
+		self.assertEqual(Subscription.objects.get(pk=response.data["subscription_id"]).list, form_list)
+
+	# --- Auto-move after payment ------------------------------------------------------------
+
+	def _pay_via_patch(self, sub, account, **extra):
+		data = {"account_id": account.pk, "status_quota": "paid", "status_cauzione": "pending"}
+		data.update(extra)
+		return self.client.patch(f"/backend/subscription/{sub.pk}/", data, format="json")
+
+	def test_office_payment_routes_to_section_then_waiting_then_stays(self):
+		staff = self._office_staff()
+		account = _create_account("Cassa Coord", user=staff)
+		event, section_lists, waiting, form_list = _create_coordination_event(cost=10)
+		subs = [
+			Subscription.objects.create(external_name=f"Ext {i}", event=event, list=form_list,
+										section="bocconi", created_by_form=True)
+			for i in range(3)
+		]
+
+		first = self._pay_via_patch(subs[0], account)
+		second = self._pay_via_patch(subs[1], account)
+		third = self._pay_via_patch(subs[2], account)
+
+		self.assertEqual(first.status_code, 200, first.data)
+		self.assertEqual(first.data["auto_move_list"], "Main List - Bocconi")
+		self.assertEqual(second.data["auto_move_list"], "Waiting List")
+		self.assertEqual(third.data["auto_move_status"], "stayed")
+		self.assertEqual(third.data["auto_move_reason"], "no_capacity")
+		for sub in subs:
+			sub.refresh_from_db()
+		self.assertEqual(subs[0].list, section_lists["bocconi"])
+		self.assertEqual(subs[1].list, waiting)
+		self.assertEqual(subs[2].list, form_list)
+		# Polimi's free spot is never used by a Bocconi subscriber
+		self.assertEqual(section_lists["polimi"].subscriptions.count(), 0)
+
+	def test_attempt_move_without_section_stays(self):
+		staff = _create_user(_create_profile("coord-nosection@esnpolimi.it"))
+		account = _create_account("Cassa NoSec", user=staff)
+		event, _, _, form_list = _create_coordination_event(cost=10)
+		sub = Subscription.objects.create(external_name="No Sec", event=event, list=form_list)
+		Transaction.objects.create(subscription=sub, account=account, executor=staff,
+								   type=Transaction.TransactionType.SUBSCRIPTION, amount=10, description="Quota")
+
+		result = event_views.attempt_move_from_form_list(sub)
+
+		self.assertEqual(result, {"status": "stayed", "reason": "no_section"})
+		sub.refresh_from_db()
+		self.assertEqual(sub.list, form_list)
+
+	def test_office_create_requires_section_outside_section_lists(self):
+		self._office_staff()
+		event, section_lists, waiting, _ = _create_coordination_event()
+
+		missing = self.client.post("/backend/subscription/", {
+			"event": event.pk, "list": waiting.pk, "external_name": "Ext Wait", "email": "wait@uni.it",
+		}, format="json")
+		with_section = self.client.post("/backend/subscription/", {
+			"event": event.pk, "list": waiting.pk, "external_name": "Ext Wait", "email": "wait@uni.it",
+			"section": "polimi",
+		}, format="json")
+		in_section_list = self.client.post("/backend/subscription/", {
+			"event": event.pk, "list": section_lists["bocconi"].pk, "external_name": "Ext Main",
+			"email": "main@uni.it", "section": "polimi",
+		}, format="json")
+
+		self.assertEqual(missing.status_code, 400)
+		self.assertEqual(with_section.status_code, 200, with_section.data)
+		self.assertEqual(with_section.data["section"], "polimi")
+		self.assertEqual(in_section_list.status_code, 200, in_section_list.data)
+		self.assertEqual(in_section_list.data["section"], "bocconi")  # a section list implies its section
+
+	def test_office_custom_list_payment_moves_to_section_list(self):
+		staff = self._office_staff()
+		account = _create_account("Cassa Custom", user=staff)
+		event, section_lists, _, _ = _create_coordination_event(cost=10)
+		custom = _create_event_list(event, name="Staff", capacity=0, is_main_list=False)
+
+		response = self.client.post("/backend/subscription/", {
+			"event": event.pk, "list": custom.pk, "external_name": "Ext Custom", "email": "custom@uni.it",
+			"section": "polimi", "account_id": account.pk, "status_quota": "paid",
+		}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertEqual(response.data["auto_move_list"], "Main List - Polimi")
+		self.assertEqual(response.data["list_id"], section_lists["polimi"].pk)
+
+	@patch("events.views.requests.get")
+	@patch("events.views.get_sumup_access_token")
+	def test_webhook_routes_to_section_list_idempotently(self, mock_token, mock_get):
+		mock_token.return_value = "token"
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {
+			"status": "PAID", "transactions": [{"status": "SUCCESSFUL", "id": "tx_coord"}],
+		}
+		_create_account("SumUp", user=_create_user(_create_profile("coord-sumup@esnpolimi.it")))
+		event, section_lists, _, form_list = _create_coordination_event(cost=10, allow_online_payment=True)
+		sub = Subscription.objects.create(external_name="Ext Pay", event=event, list=form_list, section="polimi",
+										  created_by_form=True, sumup_checkout_id="chk_coord")
+
+		self.client.post("/backend/sumup/webhook/", {"checkout_id": "chk_coord"}, format="json")
+		self.client.post("/backend/sumup/webhook/", {"checkout_id": "chk_coord"}, format="json")
+
+		sub.refresh_from_db()
+		self.assertEqual(sub.list, section_lists["polimi"])
+		self.assertEqual(Transaction.objects.filter(
+			subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION).count(), 1)
+
+	def test_payment_block_checks_own_section_only(self):
+		event, section_lists, waiting, form_list = _create_coordination_event(cost=10, allow_online_payment=True)
+		Subscription.objects.create(external_name="Full P", event=event, list=section_lists["polimi"], section="polimi")
+		Subscription.objects.create(external_name="Full W", event=event, list=waiting, section="polimi")
+		polimi_sub = Subscription.objects.create(external_name="P2", event=event, list=form_list, section="polimi")
+		bocconi_sub = Subscription.objects.create(external_name="B1", event=event, list=form_list, section="bocconi")
+
+		self.assertTrue(event_views._is_payment_blocked_by_full_lists(polimi_sub))
+		self.assertFalse(event_views._is_payment_blocked_by_full_lists(bocconi_sub))
+
+	# --- Moves and sharing ------------------------------------------------------------------
+
+	def test_move_into_section_list_updates_section(self):
+		self._office_staff()
+		event, section_lists, waiting, _ = _create_coordination_event()
+		sub = Subscription.objects.create(external_name="Mover", event=event, list=waiting, section="polimi")
+
+		response = self.client.post("/backend/move-subscriptions/", {
+			"subscriptionIds": [sub.pk], "targetListId": section_lists["bocconi"].pk, "targetEventId": event.pk,
+		}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		sub.refresh_from_db()
+		self.assertEqual(sub.list, section_lists["bocconi"])
+		self.assertEqual(sub.section, "bocconi")
+
+	def test_move_across_coordination_events_is_rejected(self):
+		self._office_staff()
+		event, _, waiting, _ = _create_coordination_event(name="Coord Source")
+		other = _create_event(name="Other Target")
+		other_main = _create_event_list(other)
+		sub = Subscription.objects.create(external_name="Mover", event=event, list=waiting, section="polimi")
+
+		response = self.client.post("/backend/move-subscriptions/", {
+			"subscriptionIds": [sub.pk], "targetListId": other_main.pk, "targetEventId": other.pk,
+		}, format="json")
+
+		self.assertEqual(response.status_code, 400)
+		sub.refresh_from_db()
+		self.assertEqual(sub.event, event)
+
+	def test_list_sharing_excludes_coordination_events(self):
+		user = _create_user(_create_profile("coord-share@esnpolimi.it"))
+		user.user_permissions.add(self.perm_change_event, self.perm_view_event)
+		self.authenticate(user)
+		coordination, _, _, _ = _create_coordination_event(name="Coord Share")
+		normal = _create_event(name="Normal Share")
+		_create_event_list(normal)
+
+		link = self.client.post("/backend/link-lists/", {
+			"source_event_id": coordination.pk, "target_event_id": normal.pk,
+		}, format="json")
+		self.assertEqual(link.status_code, 400)
+
+		available = self.client.get("/backend/available-for-sharing/")
+		self.assertEqual(available.status_code, 200)
+		names = [e["name"] for e in available.data]
+		self.assertNotIn("Coord Share", names)
+		self.assertIn("Normal Share", names)
+
+	# --- WhatsApp ---------------------------------------------------------------------------
+
+	def test_whatsapp_link_for_any_section_list_not_waiting(self):
+		staff = _create_user(_create_profile("coord-wa@esnpolimi.it"))
+		account = _create_account("Cassa WA", user=staff)
+		event, section_lists, waiting, _ = _create_coordination_event(
+			cost=10, enable_whatsapp_link=True, whatsapp_group_link=WA_LINK)
+		in_polimi = Subscription.objects.create(external_name="WA P", event=event, list=section_lists["polimi"], section="polimi")
+		in_bocconi = Subscription.objects.create(external_name="WA B", event=event, list=section_lists["bocconi"], section="bocconi")
+		in_waiting = Subscription.objects.create(external_name="WA W", event=event, list=waiting, section="polimi")
+		for sub in (in_polimi, in_bocconi, in_waiting):
+			Transaction.objects.create(subscription=sub, account=account, executor=staff,
+									   type=Transaction.TransactionType.SUBSCRIPTION, amount=10, description="Quota")
+
+		self.assertTrue(event_views._whatsapp_link_eligible(in_polimi))
+		self.assertTrue(event_views._whatsapp_link_eligible(in_bocconi))
+		self.assertFalse(event_views._whatsapp_link_eligible(in_waiting))
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class ResendPaymentLinkTests(EventsBaseTestCase):
+	"""Tests for sending/resending and regenerating SumUp payment links by event organizers."""
+
+	def setUp(self):
+		self.board_profile = _create_profile("board-paylink@esnpolimi.it", name="Board", surname="Pay")
+		self.board_user = _create_user(self.board_profile)
+		self.board_user.groups.add(self.group_board)
+
+		self.event = _create_event(name="Trip PayLink", allow_online_payment=True, cost=20, deposit=10)
+		self.main_list = _create_event_list(self.event, name="Main List", capacity=50, is_main_list=True)
+		self.waiting_list = _create_event_list(self.event, name="Waiting List", capacity=20, is_main_list=False, is_waiting_list=True)
+		self.form_list = _create_event_list(self.event, name="Form List", capacity=100, is_main_list=False, is_waiting_list=False)
+
+	def _create_valid_payer(self, email="payer-link@uni.it"):
+		prof = _create_profile(email, is_esner=False, name="Giulia", surname="Bianchi")
+		ESNcard.objects.create(profile=prof, number=f"CARD-{prof.pk}")
+		return prof
+
+	def test_requires_auth_and_organizer_or_board_permissions(self):
+		payer = self._create_valid_payer("perm-payer@uni.it")
+		sub = Subscription.objects.create(profile=payer, event=self.event, list=self.form_list)
+		url = f"/backend/subscription/{sub.pk}/send_payment_link/"
+
+		# Unauthenticated
+		self.assertEqual(self.client.post(url, {}, format="json").status_code, 401)
+
+		# Regular user without permissions and not organizer
+		other_profile = _create_profile("other-org@esnpolimi.it")
+		other_user = _create_user(other_profile)
+		self.authenticate(other_user)
+		self.assertEqual(self.client.post(url, {}, format="json").status_code, 403)
+
+	@patch("events.views.requests.get")
+	def test_organizer_can_resend_existing_pending_link_multiple_times(self, mock_get):
+		org_profile = _create_profile("org-resend@esnpolimi.it")
+		org_user = _create_user(org_profile)
+		EventOrganizer.objects.create(profile=org_profile, event=self.event, is_lead=False)
+		self.authenticate(org_user)
+
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {"status": "PENDING", "amount": 30.0}
+
+		payer = self._create_valid_payer("resend-payer@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_active_1",
+			additional_data={"online_payment_link_email_sent": True},
+		)
+
+		url = f"/backend/subscription/{sub.pk}/send_payment_link/"
+		resp1 = self.client.post(url, {}, format="json")
+		resp2 = self.client.post(url, {}, format="json")
+
+		self.assertEqual(resp1.status_code, 200, resp1.data)
+		self.assertEqual(resp2.status_code, 200, resp2.data)
+		self.assertFalse(resp1.data["new_checkout_created"])
+		self.assertEqual(resp1.data["sumup_checkout_id"], "chk_active_1")
+		self.assertEqual(len(mail.outbox), 2)
+		self.assertIn(f"/event/{self.event.pk}/pay?subscriptionId={sub.pk}", mail.outbox[0].alternatives[0][0])
+
+	@patch("events.views.create_sumup_checkout", return_value=("chk_new_expired", None))
+	@patch("events.views.requests.get")
+	def test_regenerates_checkout_when_expired_or_failed_or_missing(self, mock_get, mock_create):
+		self.authenticate(self.board_user)
+		payer = self._create_valid_payer("expired-chk@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_old_expired",
+			additional_data={"payment_failed": True, "online_payment_link_email_sent": True},
+		)
+
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {"status": "EXPIRED", "amount": 30.0}
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertTrue(response.data["new_checkout_created"])
+		self.assertEqual(response.data["sumup_checkout_id"], "chk_new_expired")
+		mock_create.assert_called_once()
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_checkout_id, "chk_new_expired")
+		self.assertNotIn("payment_failed", sub.additional_data)
+		self.assertEqual(len(mail.outbox), 1)
+
+	@patch("events.views.create_sumup_checkout", return_value=("chk_new_past_valid_until", None))
+	@patch("events.views.requests.get")
+	def test_regenerates_checkout_when_valid_until_is_in_the_past(self, mock_get, mock_create):
+		self.authenticate(self.board_user)
+		payer = self._create_valid_payer("valid-until@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_past_ttl",
+		)
+
+		past_ts = (timezone.now() - timedelta(minutes=10)).isoformat()
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {
+			"status": "PENDING",
+			"amount": 30.0,
+			"valid_until": past_ts,
+		}
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertTrue(response.data["new_checkout_created"])
+		mock_create.assert_called_once()
+
+	@patch("events.views.requests.delete")
+	@patch("events.views.create_sumup_checkout", return_value=("chk_forced_new", None))
+	@patch("events.views.requests.get")
+	def test_force_new_replaces_active_pending_checkout(self, mock_get, mock_create, mock_delete):
+		self.authenticate(self.board_user)
+		payer = self._create_valid_payer("force-new@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_old_pending",
+		)
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {"status": "PENDING", "amount": 30.0}
+
+		response = self.client.post(
+			f"/backend/subscription/{sub.pk}/send_payment_link/",
+			{"force_new": True},
+			format="json",
+		)
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertTrue(response.data["new_checkout_created"])
+		self.assertEqual(response.data["sumup_checkout_id"], "chk_forced_new")
+		mock_delete.assert_called_once()
+		mock_create.assert_called_once()
+
+	@patch("events.views.create_sumup_checkout")
+	def test_rejects_already_paid_subscription_locally(self, mock_create):
+		self.authenticate(self.board_user)
+		account = _create_account("Cassa PayLink", user=self.board_user)
+		payer = self._create_valid_payer("already-paid@uni.it")
+		sub = Subscription.objects.create(profile=payer, event=self.event, list=self.main_list)
+		Transaction.objects.create(
+			subscription=sub, account=account, executor=self.board_user,
+			type=Transaction.TransactionType.SUBSCRIPTION, amount=20, description="Quota",
+		)
+		Transaction.objects.create(
+			subscription=sub, account=account, executor=self.board_user,
+			type=Transaction.TransactionType.CAUZIONE, amount=10, description="Cauzione",
+		)
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 400)
+		self.assertEqual(response.data["code"], "already_paid")
+		mock_create.assert_not_called()
+		self.assertEqual(len(mail.outbox), 0)
+
+	@patch("events.views.requests.get")
+	def test_reconciles_remote_paid_checkout_and_does_not_send_link(self, mock_get):
+		self.authenticate(self.board_user)
+		_create_account("SumUp", user=self.board_user)
+		payer = self._create_valid_payer("remote-paid@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_remote_paid",
+		)
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {
+			"status": "PAID",
+			"transactions": [{"id": "tx_remote_1", "status": "SUCCESSFUL"}],
+		}
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 400)
+		self.assertTrue(response.data["already_paid"])
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_transaction_id, "tx_remote_1")
+		payment = Transaction.objects.get(subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION)
+		self.assertEqual(payment.sumup_transaction_id, "tx_remote_1")
+		self.assertEqual(payment.sumup_original_type, Transaction.TransactionType.SUBSCRIPTION)
+		self.assertEqual(payment.sumup_original_amount, payment.amount)
+		# Payment confirmation email is sent on reconciliation, NOT a payment link email
+		self.assertEqual(len(mail.outbox), 1)
+		self.assertIn("Payment confirmed", mail.outbox[0].subject)
+		self.assertNotIn("Online payment link", mail.outbox[0].subject)
+
+	@patch("events.views.create_sumup_checkout", return_value=("chk_partial_dep", None))
+	def test_partial_cash_payment_charges_remaining_amount_only(self, mock_create):
+		self.authenticate(self.board_user)
+		cash = _create_account("Cassa Partial", user=self.board_user)
+		sumup = _create_account("SumUp", user=self.board_user)
+		payer = self._create_valid_payer("partial-payer@uni.it")
+		sub = Subscription.objects.create(profile=payer, event=self.event, list=self.main_list)
+		Transaction.objects.create(
+			subscription=sub, account=cash, executor=self.board_user,
+			type=Transaction.TransactionType.SUBSCRIPTION, amount=20, description="Quota Cash",
+		)
+
+		response = self.client.post(f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		# Only remaining deposit (10 EUR) should be requested
+		mock_create.assert_called_once()
+		_, amount_arg = mock_create.call_args[0][0], mock_create.call_args[0][1]
+		self.assertEqual(float(amount_arg), 10.0)
+		self.assertIn("10", mail.outbox[0].alternatives[0][0])
+
+		# Ensure SumUp reconciliation keeps the Cash quota transaction intact
+		event_views._ensure_sumup_transactions(sub)
+		quota_tx = Transaction.objects.get(subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION)
+		dep_tx = Transaction.objects.get(subscription=sub, type=Transaction.TransactionType.CAUZIONE)
+		self.assertEqual(quota_tx.account_id, cash.pk)
+		self.assertEqual(dep_tx.account_id, sumup.pk)
+
+	def test_blocks_when_online_payment_disabled_or_esncard_expired_or_sold_out(self):
+		self.authenticate(self.board_user)
+
+		# Online payment disabled
+		off_event = _create_event(name="No Online", allow_online_payment=False, cost=10)
+		off_list = _create_event_list(off_event)
+		sub_off = Subscription.objects.create(profile=self._create_valid_payer("off@uni.it"), event=off_event, list=off_list)
+		res_off = self.client.post(f"/backend/subscription/{sub_off.pk}/send_payment_link/", {}, format="json")
+		self.assertEqual(res_off.status_code, 400)
+		self.assertEqual(res_off.data["code"], "online_payment_disabled")
+
+		# Expired ESNcard
+		exp_prof = _create_profile("exp-link@uni.it", is_esner=False)
+		card = ESNcard.objects.create(profile=exp_prof, number="EXP-LINK-1")
+		ESNcard.objects.filter(pk=card.pk).update(created_at=timezone.now() - timedelta(days=800))
+		sub_exp = Subscription.objects.create(profile=exp_prof, event=self.event, list=self.form_list)
+		res_exp = self.client.post(f"/backend/subscription/{sub_exp.pk}/send_payment_link/", {}, format="json")
+		self.assertEqual(res_exp.status_code, 400)
+		self.assertEqual(res_exp.data["code"], "esncard_expired")
+
+		# Sold out lists when subscriber is in Form List
+		sold_event = _create_event(name="Sold Out", allow_online_payment=True, cost=10)
+		ml = _create_event_list(sold_event, name="Main List", capacity=1, is_main_list=True)
+		wl = _create_event_list(sold_event, name="Waiting List", capacity=1, is_main_list=False, is_waiting_list=True)
+		fl = _create_event_list(sold_event, name="Form List", capacity=10, is_main_list=False, is_waiting_list=False)
+		Subscription.objects.create(profile=_create_profile("ml1@uni.it"), event=sold_event, list=ml)
+		Subscription.objects.create(profile=_create_profile("wl1@uni.it"), event=sold_event, list=wl)
+		sub_sold = Subscription.objects.create(profile=self._create_valid_payer("sold@uni.it"), event=sold_event, list=fl)
+		res_sold = self.client.post(f"/backend/subscription/{sub_sold.pk}/send_payment_link/", {}, format="json")
+		self.assertEqual(res_sold.status_code, 400)
+		self.assertEqual(res_sold.data["code"], "sold_out")
+
+	@patch("events.views.create_sumup_checkout", return_value=("chk_batch_new", None))
+	@patch("events.views.requests.get")
+	def test_batch_send_payment_links(self, mock_get, mock_create):
+		self.authenticate(self.board_user)
+		account = _create_account("Cassa Batch", user=self.board_user)
+
+		sub_pending = Subscription.objects.create(
+			profile=self._create_valid_payer("b1@uni.it"),
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_b1",
+			additional_data={"online_payment_link_email_sent": True},
+		)
+		sub_expired = Subscription.objects.create(
+			profile=self._create_valid_payer("b2@uni.it"),
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_b2_exp",
+		)
+		sub_paid = Subscription.objects.create(
+			profile=self._create_valid_payer("b3@uni.it"),
+			event=self.event,
+			list=self.main_list,
+		)
+		Transaction.objects.create(
+			subscription=sub_paid, account=account, executor=self.board_user,
+			type=Transaction.TransactionType.SUBSCRIPTION, amount=20, description="Q",
+		)
+		Transaction.objects.create(
+			subscription=sub_paid, account=account, executor=self.board_user,
+			type=Transaction.TransactionType.CAUZIONE, amount=10, description="D",
+		)
+		sub_no_email = Subscription.objects.create(
+			external_name="Mario Esterno",
+			event=self.event,
+			list=self.main_list,
+		)
+
+		def _get_side_effect(url, **kwargs):
+			resp = unittest.mock.MagicMock()
+			resp.status_code = 200
+			if "chk_b1" in url:
+				resp.json.return_value = {"status": "PENDING", "amount": 30.0}
+			else:
+				resp.json.return_value = {"status": "EXPIRED", "amount": 30.0}
+			return resp
+
+		mock_get.side_effect = _get_side_effect
+
+		response = self.client.post("/backend/send-payment-links/", {
+			"subscriptionIds": [sub_pending.pk, sub_expired.pk, sub_paid.pk, sub_no_email.pk],
+		}, format="json")
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertEqual(response.data["sent_count"], 2)
+		self.assertEqual(response.data["new_checkout_count"], 1)
+		self.assertEqual(response.data["skipped_count"], 1)
+		self.assertEqual(response.data["failed_count"], 1)
+		self.assertEqual(len(mail.outbox), 2)
+		mock_create.assert_called_once()

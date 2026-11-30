@@ -1,0 +1,8 @@
+# Local deployment configuration and credentials are not useful graph input.
+local.yml
+create-mgmt-secret.ps1
+backend/tesoreria-gest-74c64d7836b9.json
+backend/backend/settings/
+mgmt-secret/
+backend/logs/
+*.env*
