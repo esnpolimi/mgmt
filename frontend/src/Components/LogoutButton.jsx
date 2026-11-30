@@ -14,8 +14,9 @@ const LogoutButton = () => {
 
     return (
         <IconButton
-            variant="contained"
-            sx={{backgroundColor: "black", color: "white"}}
+            aria-label="Logout"
+            title="Logout"
+            sx={{backgroundColor: "black", color: "white", '&:hover': {backgroundColor: '#333'}}}
             onClick={handleLogout}>
             <LogoutIcon/>
         </IconButton>

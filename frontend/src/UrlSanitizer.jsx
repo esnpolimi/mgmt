@@ -13,8 +13,7 @@ function UrlSanitizer() {
             return;
         }
         const cleanPath = decodedPath
-            .replace(/\u00A0/g, "")
-            .replace(/\s+$/, "")
+            .replaceAll("\u00A0", "")
             .trim();
         if (cleanPath !== location.pathname) {
             navigate(cleanPath, {replace: true});

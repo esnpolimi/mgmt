@@ -31,7 +31,7 @@ export default function ReimburseDepositsModal({open, onClose, event, listId, su
         setPopup(null);
 
         const fetchAccounts = () => {
-            fetchCustom("GET", "/accounts/", {
+            void fetchCustom("GET", "/accounts/", {
                 onSuccess: (data) => setAccounts(data),
                 onError: (err) => defaultErrorHandler(err, setPopup),
             });
@@ -45,7 +45,7 @@ export default function ReimburseDepositsModal({open, onClose, event, listId, su
             return;
         }
 
-        fetchCustom("GET", `/reimbursable_deposits/?event=${event.id}&list=${listId}`, {
+        void fetchCustom("GET", `/reimbursable_deposits/?event=${event.id}&list=${listId}`, {
             onSuccess: (data) => {
                 setSubscriptions(data);
                 setSelectedSubs([]);
@@ -92,7 +92,7 @@ export default function ReimburseDepositsModal({open, onClose, event, listId, su
     const doSubmit = () => {
         setConfirmDialog({open: false, action: null, message: ''});
         setSubmitting(true);
-        fetchCustom("POST", "/reimburse_deposits/", {
+        void fetchCustom("POST", "/reimburse_deposits/", {
             body: {
                 event: event.id,
                 subscription_ids: selectedSubs,
@@ -117,17 +117,23 @@ export default function ReimburseDepositsModal({open, onClose, event, listId, su
                             Rimborsa Cauzion{subscription ? 'e' : 'i'}
                         </Typography>
                         <Grid container spacing={2} sx={{mt: 1}}>
-                            <Typography>
-                                <b>Importo Cauzione:</b> €{Number(event.deposit || 0).toFixed(2)}
-                            </Typography>
+                            <Grid size={{xs: 12}}>
+                                <Typography>
+                                    <b>Importo Cauzione:</b> €{Number(event.deposit || 0).toFixed(2)}
+                                </Typography>
+                            </Grid>
                             {subscription ? (
                                 <>
-                                    <Typography>
-                                        <b>Ricevente:</b> {subscription.profile_name}
-                                    </Typography>
-                                    <Typography>
-                                        <b>Cassa di pagamento:</b> {subscription.account_name ? subscription.account_name : "-"}
-                                    </Typography>
+                                    <Grid size={{xs: 12}}>
+                                        <Typography>
+                                            <b>Ricevente:</b> {subscription.profile_name}
+                                        </Typography>
+                                    </Grid>
+                                    <Grid size={{xs: 12}}>
+                                        <Typography>
+                                            <b>Cassa di pagamento:</b> {subscription.account_name ? subscription.account_name : "-"}
+                                        </Typography>
+                                    </Grid>
                                 </>
                             ) : (
                                 <>
@@ -157,6 +163,8 @@ export default function ReimburseDepositsModal({open, onClose, event, listId, su
                                                      sx={{
                                                          display: 'flex',
                                                          alignItems: 'center',
+                                                         flexWrap: 'wrap',
+                                                         gap: 0.5,
                                                          borderBottom: '1px solid #eee',
                                                          py: 0.5,
                                                          px: 0.5,

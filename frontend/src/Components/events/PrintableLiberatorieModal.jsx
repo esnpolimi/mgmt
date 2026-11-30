@@ -20,7 +20,7 @@ export default function PrintableLiberatorieModal({open, onClose, event, listId}
         setLoading(true);
         setPopup(null);
         setSelectedSubs([]);
-        fetchCustom("GET", `/event/${event.id}/printable_liberatorie/?list=${listId}`, {
+        void fetchCustom("GET", `/event/${event.id}/printable_liberatorie/?list=${listId}`, {
             onSuccess: (data) => {
                 setSubscriptions(data);
                 setSelectedSubs(data.map(s => s.id));
@@ -44,7 +44,7 @@ export default function PrintableLiberatorieModal({open, onClose, event, listId}
         setSubmitting(true);
         setPopup(null);
 
-        fetchCustom("POST", "/generate_liberatorie_pdf/", {
+        void fetchCustom("POST", "/generate_liberatorie_pdf/", {
             body: {
                 event_id: event.id,
                 subscription_ids: selectedSubs
@@ -115,6 +115,8 @@ export default function PrintableLiberatorieModal({open, onClose, event, listId}
                                              sx={{
                                                  display: 'flex',
                                                  alignItems: 'center',
+                                                 flexWrap: 'wrap',
+                                                 gap: 0.5,
                                                  borderBottom: '1px solid #eee',
                                                  py: 0.5,
                                                  px: 0.5,

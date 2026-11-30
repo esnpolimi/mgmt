@@ -34,7 +34,7 @@ const transactionTypes = [
 ];
 
 export default function TransactionsList() {
-    const eventId = parseInt(useParams().id, 10) || null;
+    const eventId = Number.parseInt(useParams().id, 10) || null;
     const [isLoading, setLoading] = useState(true);
     const [transactions, setTransactions] = useState([]);
     const [accounts, setAccounts] = useState([]);
@@ -60,9 +60,9 @@ export default function TransactionsList() {
 
     useEffect(() => {
         if (eventId) {
-            fetchCustom('GET', `/event/${eventId}/`, {
+            void fetchCustom('GET', `/event/${eventId}/`, {
                 onSuccess: (data) => setEventData(data),
-                onError: (err) => {setEventData(null); defaultErrorHandler(err, setPopup);},
+                onError: (err) => {setEventData(null); void defaultErrorHandler(err, setPopup);},
             });
         }
     }, [eventId]);
@@ -88,13 +88,13 @@ export default function TransactionsList() {
         if (eventId) params.append('event', eventId);
 
         // Transactions
-        fetchCustom('GET', `/transactions/?${params.toString()}`, {
+        void fetchCustom('GET', `/transactions/?${params.toString()}`, {
             onSuccess: (data) => {
                 setRowCount(data.count || 0);
                 setTransactions(data.results || []);
             },
             onError: (responseOrError) => {
-                defaultErrorHandler(responseOrError, setPopup).then();
+                void defaultErrorHandler();
                 setTransactions([]);
                 setRowCount(0);
             },
@@ -102,7 +102,7 @@ export default function TransactionsList() {
         });
 
         // Accounts
-        fetchCustom('GET', '/accounts/', {
+        void fetchCustom('GET', '/accounts/', {
             onSuccess: (data) => setAccounts(data),
             onError: () => setAccounts([]),
             // No need to setLoading here, handled above
@@ -240,7 +240,7 @@ export default function TransactionsList() {
 
         const url = `/transactions_export/?${params.toString()}`;
 
-        fetchCustom('GET', url, {
+        void fetchCustom('GET', url, {
             auth: true,
             onSuccess: async (response) => {
                 const contentType = response.headers.get('content-type') || '';
@@ -300,7 +300,7 @@ export default function TransactionsList() {
     const handleRefaToggle = () => {
         if (!eventId || !eventData) return;
         
-        fetchCustom('PATCH', `/event/${eventId}/`, {
+        void fetchCustom('PATCH', `/event/${eventId}/`, {
             body: { is_refa_done: true },
             onSuccess: (updatedEvent) => {
                 setEventData(updatedEvent);
@@ -351,10 +351,9 @@ export default function TransactionsList() {
         state: {pagination},
         localization: MRT_Localization_IT,
         renderTopToolbarCustomActions: () => (
-            <Box sx={{display: 'flex', flexDirection: 'row', alignItems: 'center'}}>
+            <Box sx={{display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 1, alignItems: 'center'}}>
                 <Button
                     variant="contained"
-                    sx={{ml: 2}}
                     onClick={() => {
                         setTransactionAddOpen(true);
                     }}
@@ -363,17 +362,15 @@ export default function TransactionsList() {
                 </Button>
                 <Button
                     variant="outlined"
-                    sx={{ml: 2}}
                     disabled={isExporting}
                     onClick={handleExport}
                 >
                     {isExporting ? 'Esportazione...' : 'Esporta Bilancio (Excel)'}
                 </Button>
-                {eventId && eventData && (
+                {Boolean(eventId && eventData) && (
                     <Button
                         variant={eventData.is_refa_done ? "contained" : "outlined"}
                         color={eventData.is_refa_done ? "success" : "primary"}
-                        sx={{ml: 2}}
                         disabled={eventData.is_refa_done}
                         startIcon={<CheckCircleIcon />}
                         onClick={handleRefaToggle}
@@ -461,25 +458,25 @@ export default function TransactionsList() {
                     }}
                 />
             }
-            <Box sx={{mx: '5%'}}>
-                <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
-                    <IconButton onClick={() => navigate(-1)} sx={{mr: 2}}><ArrowBackIcon/></IconButton>
-                    <Typography variant="h4" sx={{mr: 2}}>
-                        <ReceiptIcon sx={{mr: 2}}/>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+                <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
+                    <IconButton aria-label="Torna indietro" onClick={() => navigate(-1)} sx={{mr: {xs: 1, sm: 2}}}><ArrowBackIcon/></IconButton>
+                    <Typography variant="h4" component="h1" sx={{mr: 1, display: 'flex', alignItems: 'center', flexWrap: 'wrap', wordBreak: 'break-word', flex: 1, minWidth: 0}}>
+                        <ReceiptIcon aria-hidden="true" sx={{mr: {xs: 1, sm: 2}}}/>
                         {eventId && eventData
                             ? `Lista Transazioni Evento "${eventData.name}" (${new Date(eventData.date).toLocaleDateString('it-IT')})`
                             : 'Lista Transazioni'}
                     </Typography>
-                    <Box sx={{flexGrow: 1}}/>
                     <IconButton onClick={refreshTransactionsData}
+                                aria-label="Aggiorna transazioni"
                                 title="Aggiorna"
                                 disabled={isLoading}
                                 sx={{ml: 1}}>
                         <RefreshIcon/>
                     </IconButton>
                 </Box>
-                <Grid container spacing={2} sx={{mb: 2, mt: 4}} alignItems="center">
-                    <Grid size={{xs: 12, sm: 2}}>
+                <Grid container spacing={2} sx={{mb: 2, mt: {xs: 2, sm: 4}}} alignItems="center">
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <InputLabel id="account-label">Cassa</InputLabel>
                             <Select
@@ -499,7 +496,7 @@ export default function TransactionsList() {
                             </Select>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <InputLabel id="type-label">Tipo</InputLabel>
                             <Select
@@ -519,7 +516,7 @@ export default function TransactionsList() {
                             </Select>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={itLocale}>
                                 <DatePicker
@@ -527,11 +524,12 @@ export default function TransactionsList() {
                                     value={filters.dateFrom}
                                     maxDate={filters.dateTo || undefined}
                                     onChange={date => handleDateChange('dateFrom', date)}
-                                    format="d MMM yyyy"/>
+                                    format="d MMM yyyy"
+                                    slotProps={{textField: {fullWidth: true}}}/>
                             </LocalizationProvider>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={itLocale}>
                                 <DatePicker
@@ -539,12 +537,13 @@ export default function TransactionsList() {
                                     value={filters.dateTo}
                                     minDate={filters.dateFrom || undefined}
                                     onChange={date => handleDateChange('dateTo', date)}
-                                    format="d MMM yyyy"/>
+                                    format="d MMM yyyy"
+                                    slotProps={{textField: {fullWidth: true}}}/>
                             </LocalizationProvider>
                         </FormControl>
                     </Grid>
                     {(filters.dateFrom || filters.dateTo) && (
-                        <Grid size={{xs: 12, sm: 2}} sx={{display: 'flex', alignItems: 'center'}}>
+                        <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}} sx={{display: 'flex', alignItems: 'center'}}>
                             <Button
                                 variant="outlined"
                                 color="secondary"
@@ -555,7 +554,7 @@ export default function TransactionsList() {
                             </Button>
                         </Grid>
                     )}
-                    <Grid size={{xs: 12, sm: 2}} sx={{ml: 'auto'}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}} sx={{ml: {lg: 'auto'}}}>
                         <FormControl fullWidth>
                             <OutlinedInput
                                 inputRef={searchInputRef}

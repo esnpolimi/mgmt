@@ -38,7 +38,7 @@ export default function ReimbursementRequestModal({open, onClose}) {
     useEffect(() => {
         if (isEventRelated && events.length === 0) {
             setLoadingEvents(true);
-            fetchCustom('GET', '/events/', {
+            void fetchCustom('GET', '/events/', {
                 onSuccess: (response) => {
                     setEvents(response.results || response || []);
                 },
@@ -130,7 +130,7 @@ export default function ReimbursementRequestModal({open, onClose}) {
             }
         } else {
             body = {
-                amount: parseFloat(data.amount),
+                amount: Number.parseFloat(data.amount),
                 payment: data.payment,
                 description: data.description,
             };
@@ -139,7 +139,7 @@ export default function ReimbursementRequestModal({open, onClose}) {
             }
         }
 
-        fetchCustom('POST', '/reimbursement_request/', {
+        void fetchCustom('POST', '/reimbursement_request/', {
             body,
             onSuccess: () => onClose(true),
             onError: (err) => defaultErrorHandler(err, setPopup),

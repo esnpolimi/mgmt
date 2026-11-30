@@ -78,7 +78,7 @@ export default function EventsList() {
             params.append('dateFrom', formatDateString(filters.dateFrom));
         if (filters.dateTo)
             params.append('dateTo', formatDateString(filters.dateTo));
-        fetchCustom("GET", `/events/?${params.toString()}`, {
+        void fetchCustom("GET", `/events/?${params.toString()}`, {
             onSuccess: (data) => {
                 setRowCount(data.count || 0);
                 setData(data.results);
@@ -210,7 +210,12 @@ export default function EventsList() {
             size: 40,
             Cell: ({row}) => {
                 const lists = row.original?.lists_capacity || row.original?.lists || [];
-                const main = lists.find(l => l.is_main_list);
+                // Coordination events have one Main List per section: show their total (capacity 0 = unlimited)
+                const mainLists = lists.filter(l => l.is_main_list);
+                const main = mainLists.length > 1 ? {
+                    capacity: mainLists.some(l => !l.capacity) ? 0 : mainLists.reduce((t, l) => t + l.capacity, 0),
+                    subscription_count: mainLists.reduce((t, l) => t + (l.subscription_count ?? 0), 0),
+                } : mainLists[0];
                 const wait = lists.find(l => l.is_waiting_list);
 
                 const renderBar = (label, list) => {
@@ -376,19 +381,20 @@ export default function EventsList() {
                 onClose={handleCloseEventModal}
                 isEdit={false}
             />}
-            <Box sx={{mx: '5%'}}>
-                <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
-                    <EventIcon sx={{mr: 2}}/>
-                    <Typography variant="h4">Lista Eventi</Typography>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+                <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
+                    <EventIcon aria-hidden="true" sx={{mr: 2}}/>
+                    <Typography variant="h4" component="h1">Lista Eventi</Typography>
                     <Box sx={{flexGrow: 1}}/>
                     <IconButton onClick={refreshData}
+                                aria-label="Aggiorna lista eventi"
                                 title="Aggiorna"
                                 disabled={localLoading}>
                         <RefreshIcon/>
                     </IconButton>
                 </Box>
                 <Grid container spacing={2} sx={{mb: 2}} alignItems="center" justifyContent="flex-end">
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <InputLabel id="subscription-status-label">{names.status}</InputLabel>
                             <Select
@@ -408,7 +414,7 @@ export default function EventsList() {
                             </Select>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={itLocale}>
                                 <DatePicker
@@ -416,11 +422,12 @@ export default function EventsList() {
                                     value={filters.dateFrom}
                                     maxDate={filters.dateTo || undefined}
                                     onChange={date => handleDateChange('dateFrom', date)}
-                                    format="d MMM yyyy"/>
+                                    format="d MMM yyyy"
+                                    slotProps={{textField: {fullWidth: true}}}/>
                             </LocalizationProvider>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={itLocale}>
                                 <DatePicker
@@ -428,12 +435,13 @@ export default function EventsList() {
                                     value={filters.dateTo}
                                     minDate={filters.dateFrom || undefined}
                                     onChange={date => handleDateChange('dateTo', date)}
-                                    format="d MMM yyyy"/>
+                                    format="d MMM yyyy"
+                                    slotProps={{textField: {fullWidth: true}}}/>
                             </LocalizationProvider>
                         </FormControl>
                     </Grid>
                     {(filters.dateFrom || filters.dateTo) && (
-                        <Grid size={{xs: 12, sm: 2}} sx={{display: 'flex', alignItems: 'center'}}>
+                        <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}} sx={{display: 'flex', alignItems: 'center'}}>
                             <Button
                                 variant="outlined"
                                 color="secondary"
@@ -444,10 +452,11 @@ export default function EventsList() {
                             </Button>
                         </Grid>
                     )}
-                    <Grid size={{xs: 12, sm: 2}} sx={{ml: 'auto'}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}} sx={{ml: {lg: 'auto'}}}>
                         <OutlinedInput
                             inputRef={searchInputRef}
                             size="small"
+                            fullWidth
                             placeholder="Cerca"
                             value={search}
                             onChange={e => setSearch(e.target.value)}

@@ -32,7 +32,7 @@ export default function TransactionAdd({open, onClose, account, eventId = null, 
     useEffect(() => {
         if (isEventRelated && !eventId && events.length === 0) {
             setLoadingEvents(true);
-            fetchCustom('GET', '/events/', {
+            void fetchCustom('GET', '/events/', {
                 onSuccess: (response) => setEvents(response.results || response || []),
                 onError: (err) => defaultErrorHandler(err, setPopup),
                 onFinally: () => setLoadingEvents(false)
@@ -57,7 +57,7 @@ export default function TransactionAdd({open, onClose, account, eventId = null, 
                 setSelectedAccount(account.id);
             } else {
                 setSelectedAccount('');
-                fetchCustom('GET', '/accounts/', {
+                void fetchCustom('GET', '/accounts/', {
                     onSuccess: (data) => setAccounts(data),
                     onError: () => setAccounts([]),
                 });
@@ -99,7 +99,7 @@ export default function TransactionAdd({open, onClose, account, eventId = null, 
             if (formData.created_at) body.created_at = new Date(formData.created_at).toISOString();
         }
 
-        fetchCustom('POST', '/transaction/', {
+        void fetchCustom('POST', '/transaction/', {
             body,
             onSuccess: () => onClose(true),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
@@ -152,45 +152,50 @@ export default function TransactionAdd({open, onClose, account, eventId = null, 
                             </FormControl>
                         )}
                     </Grid>
-                    <FormControl fullWidth>
-                        <InputLabel>Tipo</InputLabel>
-                        <Select
-                            variant="outlined"
-                            value={formData.type}
-                            label="Tipo"
-                            onChange={(e) => setFormData({...formData, type: e.target.value})}>
-                            <MenuItem value="deposit">Deposito</MenuItem>
-                            <MenuItem value="withdrawal">Prelievo</MenuItem>
-                        </Select>
-                    </FormControl>
-                    <TextField
-                        margin="dense"
-                        label="Importo in € (decimali con punto)"
-                        type="number"
-                        fullWidth
-                        required
-                        value={formData.amount}
-                        slotProps={{htmlInput: {min: "0.01", step: "0.01"}}}
-                        onChange={(e) => setFormData({...formData, amount: e.target.value})}/>
-                    <TextField
-                        margin="dense"
-                        label="Descrizione"
-                        type="text"
-                        fullWidth
-                        required
-                        value={formData.description}
-                        onChange={(e) => setFormData({...formData, description: e.target.value})}/>
-                    <TextField
-                        margin="dense"
-                        label="Data e Ora (opzionale)"
-                        type="datetime-local"
-                        fullWidth
-                        value={formData.created_at}
-                        onChange={(e) => setFormData({...formData, created_at: e.target.value})}
-                        slotProps={{
-                            inputLabel: {shrink: true}
-                        }}
-                    />
+                    <Grid size={{xs: 12}}>
+                        <FormControl fullWidth>
+                            <InputLabel>Tipo</InputLabel>
+                            <Select
+                                variant="outlined"
+                                value={formData.type}
+                                label="Tipo"
+                                onChange={(e) => setFormData({...formData, type: e.target.value})}>
+                                <MenuItem value="deposit">Deposito</MenuItem>
+                                <MenuItem value="withdrawal">Prelievo</MenuItem>
+                            </Select>
+                        </FormControl>
+                    </Grid>
+                    <Grid size={{xs: 12}}>
+                        <TextField
+                            label="Importo in € (decimali con punto)"
+                            type="number"
+                            fullWidth
+                            required
+                            value={formData.amount}
+                            slotProps={{htmlInput: {min: "0.01", step: "0.01"}}}
+                            onChange={(e) => setFormData({...formData, amount: e.target.value})}/>
+                    </Grid>
+                    <Grid size={{xs: 12}}>
+                        <TextField
+                            label="Descrizione"
+                            type="text"
+                            fullWidth
+                            required
+                            value={formData.description}
+                            onChange={(e) => setFormData({...formData, description: e.target.value})}/>
+                    </Grid>
+                    <Grid size={{xs: 12}}>
+                        <TextField
+                            label="Data e Ora (opzionale)"
+                            type="datetime-local"
+                            fullWidth
+                            value={formData.created_at}
+                            onChange={(e) => setFormData({...formData, created_at: e.target.value})}
+                            slotProps={{
+                                inputLabel: {shrink: true}
+                            }}
+                        />
+                    </Grid>
                     {!eventId && (
                         <>
                             <Grid size={{xs: 12}}>

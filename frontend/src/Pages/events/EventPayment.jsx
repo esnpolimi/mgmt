@@ -57,7 +57,7 @@ export default function EventPayment() {
         }
 
         let canceled = false;
-        (async () => {
+        void (async () => {
             try {
                 setStatus('init');
                 setMessage('Checking payment status...');
@@ -118,7 +118,7 @@ export default function EventPayment() {
         if (status !== 'init') return;
 
         let canceled = false;
-        (async () => {
+        void (async () => {
             try {
                 setMessage('Loading payment widget...');
                 await loadScript('https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js');
@@ -153,7 +153,7 @@ export default function EventPayment() {
                     if (type === 'success') {
                         setStatus('processing');
                         setMessage('Finalizing payment...');
-                        fetchCustom('POST', `/subscription/${subscriptionId}/process_payment/`, {
+                        void fetchCustom('POST', `/subscription/${subscriptionId}/process_payment/`, {
                             auth: false,
                             body: {t: accessToken},
                             onSuccess: (resp) => {
@@ -167,6 +167,9 @@ export default function EventPayment() {
                                 } else if (st === 'FAILED' || st === 'CANCELED') {
                                     setStatus('failed');
                                     setMessage('Payment failed.');
+                                } else if (st === 'EXPIRED') {
+                                    setStatus('failed');
+                                    setMessage('Payment link expired. Please contact the event organizers to request a new payment link.');
                                 } else if (st === 'PENDING') {
                                     setStatus('processing');
                                     setMessage('Awaiting confirmation...');
@@ -205,8 +208,8 @@ export default function EventPayment() {
     }, [status, checkoutId, subscriptionId, assignedList, id, navigate, accessToken]);
 
     return (
-        <Container maxWidth="sm" sx={{mt: 8}}>
-            <Typography variant="h4" align="center" gutterBottom>
+        <Container component="main" maxWidth="sm" sx={{mt: {xs: 4, sm: 8}, mb: 4}}>
+            <Typography variant="h4" component="h1" align="center" gutterBottom>
                 {IS_DEVELOPMENT ? 'Ambiente di testing - Sandbox' : 'Event Payment'}
             </Typography>
             {IS_DEVELOPMENT && (
@@ -219,19 +222,19 @@ export default function EventPayment() {
                 </Alert>
             )}
             {status === 'init' && (
-                <Box sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2}}>
-                    <CircularProgress />
+                <Box role="status" aria-live="polite" sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, mt: 3}}>
+                    <CircularProgress aria-label="Preparing payment"/>
                     <Typography>{message}</Typography>
                 </Box>
             )}
             {status === 'widget' && (
-                <Box sx={{mt: 2}}>
+                <Box sx={{mt: 2}} aria-label="Card payment form">
                     <div id="sumup-card"></div>
                 </Box>
             )}
             {status === 'processing' && (
-                <Box sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2}}>
-                    <CircularProgress />
+                <Box role="status" aria-live="polite" sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, mt: 3}}>
+                    <CircularProgress aria-label="Processing payment"/>
                     <Typography>{message}</Typography>
                 </Box>
             )}

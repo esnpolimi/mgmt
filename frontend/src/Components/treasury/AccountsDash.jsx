@@ -1,5 +1,5 @@
 import {useEffect, useState, useMemo} from 'react';
-import {MRT_Table, useMaterialReactTable} from 'material-react-table';
+import {MRT_Table as MrtTable, useMaterialReactTable} from 'material-react-table';
 import {accountDisplayNames as names} from '../../utils/displayAttributes';
 import {fetchCustom, defaultErrorHandler} from '../../api/api';
 import {MRT_Localization_IT} from 'material-react-table/locales/it';
@@ -16,7 +16,7 @@ export default function AccountsDash() {
 
     const fetchData = () => {
         setLoading(true);
-        fetchCustom("GET", '/accounts/', {
+        void fetchCustom("GET", '/accounts/', {
             onSuccess: (data) => setData(data),
             onError: (err) => defaultErrorHandler(err, setPopup),
             onFinally: () => setLoading(false)
@@ -79,7 +79,11 @@ export default function AccountsDash() {
                     <RefreshIcon/>
                 </IconButton>
             </Box>
-            {isLoading ? <Loader/> : <MRT_Table table={table}/>}
+            {isLoading ? <Loader/> : (
+                <Box sx={{width: '100%', overflowX: 'auto'}}>
+                    <MrtTable table={table}/>
+                </Box>
+            )}
             {popup && <Popup key={popup.id} message={popup.message} state={popup.state}/>}
         </Box>
     );

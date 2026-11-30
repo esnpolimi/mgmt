@@ -16,7 +16,7 @@ export default function AccountModal({open, onClose, account = null}) {
     const [groups, setGroups] = useState([]);
 
     useEffect(() => {
-        fetchCustom('GET', '/groups/', {
+        void fetchCustom('GET', '/groups/', {
             onSuccess: (data) => setGroups(data),
             onError: (err) => defaultErrorHandler(err, setPopup),
         });
@@ -58,7 +58,7 @@ export default function AccountModal({open, onClose, account = null}) {
         const payload = {name: data.name, visible_to_groups: data.visible_to_groups};
         const method = isEdit && account ? 'PATCH' : 'POST';
         const url = isEdit && account ? `/account/${account.id}/` : '/account/';
-        fetchCustom(method, url, {
+        void fetchCustom(method, url, {
             body: payload,
             onSuccess: () => onClose(true),
             onError: (err) => defaultErrorHandler(err, setPopup),

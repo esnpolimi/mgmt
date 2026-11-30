@@ -68,13 +68,13 @@ export default function ReimbursementRequestsList() {
             params.append('dateFrom', filters.dateFrom.toISOString());
         if (filters.dateTo)
             params.append('dateTo', filters.dateTo.toISOString());
-        fetchCustom('GET', `/reimbursement_requests/?${params.toString()}`, {
+        void fetchCustom('GET', `/reimbursement_requests/?${params.toString()}`, {
             onSuccess: (data) => {
                 setRowCount(data.count || 0);
                 setRequests(data.results || []);
             },
             onError: (responseOrError) => {
-                defaultErrorHandler(responseOrError, setPopup);
+                void defaultErrorHandler(responseOrError, setPopup);
                 setRequests([]);
                 setRowCount(0);
             },
@@ -293,22 +293,22 @@ export default function ReimbursementRequestsList() {
     return (
         <Box>
             <Sidebar/>
-            <Box sx={{mx: '5%'}}>
-                <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
-                    <IconButton onClick={() => navigate(-1)} sx={{mr: 2}}><ArrowBackIcon/></IconButton>
-                    <Typography variant="h4">
-                        <ReceiptLongIcon sx={{mr: 2}}/>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+                <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
+                    <IconButton aria-label="Torna indietro" onClick={() => navigate(-1)} sx={{mr: {xs: 1, sm: 2}}}><ArrowBackIcon/></IconButton>
+                    <Typography variant="h4" component="h1" sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', flex: 1, minWidth: 0}}>
+                        <ReceiptLongIcon aria-hidden="true" sx={{mr: {xs: 1, sm: 2}}}/>
                         Richieste di Rimborso
                     </Typography>
-                    <Box sx={{flexGrow: 1}}/>
                     <IconButton onClick={refreshRequestsData}
+                                aria-label="Aggiorna richieste di rimborso"
                                 title="Aggiorna"
                                 disabled={isLoading}>
                         <RefreshIcon/>
                     </IconButton>
                 </Box>
-                <Grid container spacing={2} sx={{mb: 2, mt: 4}} alignItems="center">
-                    <Grid size={{xs: 12, sm: 2}}>
+                <Grid container spacing={2} sx={{mb: 2, mt: {xs: 2, sm: 4}}} alignItems="center">
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <InputLabel id="payment-label">Metodo</InputLabel>
                             <Select
@@ -328,7 +328,7 @@ export default function ReimbursementRequestsList() {
                             </Select>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={itLocale}>
                                 <DatePicker
@@ -336,11 +336,12 @@ export default function ReimbursementRequestsList() {
                                     value={filters.dateFrom}
                                     maxDate={filters.dateTo || undefined}
                                     onChange={date => handleDateChange('dateFrom', date)}
-                                    format="d MMM yyyy"/>
+                                    format="d MMM yyyy"
+                                    slotProps={{textField: {fullWidth: true}}}/>
                             </LocalizationProvider>
                         </FormControl>
                     </Grid>
-                    <Grid size={{xs: 12, sm: 2}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}}>
                         <FormControl fullWidth>
                             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={itLocale}>
                                 <DatePicker
@@ -348,12 +349,13 @@ export default function ReimbursementRequestsList() {
                                     value={filters.dateTo}
                                     minDate={filters.dateFrom || undefined}
                                     onChange={date => handleDateChange('dateTo', date)}
-                                    format="d MMM yyyy"/>
+                                    format="d MMM yyyy"
+                                    slotProps={{textField: {fullWidth: true}}}/>
                             </LocalizationProvider>
                         </FormControl>
                     </Grid>
                     {(filters.dateFrom || filters.dateTo) && (
-                        <Grid size={{xs: 12, sm: 2}} sx={{display: 'flex', alignItems: 'center'}}>
+                        <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}} sx={{display: 'flex', alignItems: 'center'}}>
                             <Button
                                 variant="outlined"
                                 color="secondary"
@@ -364,7 +366,7 @@ export default function ReimbursementRequestsList() {
                             </Button>
                         </Grid>
                     )}
-                    <Grid size={{xs: 12, sm: 2}} sx={{ml: 'auto'}}>
+                    <Grid size={{xs: 12, sm: 6, md: 3, lg: 2}} sx={{ml: {lg: 'auto'}}}>
                         <FormControl fullWidth>
                             <OutlinedInput
                                 inputRef={searchInputRef}
