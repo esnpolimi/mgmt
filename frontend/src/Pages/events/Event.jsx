@@ -87,6 +87,7 @@ export default function Event() {
 
     useEffect(() => {
         setLoading(true);
+        setData(null);
         const eventId = id || eventFromState?.id;
         void fetchCustom("GET", `/event/${eventId}/`, {
             onSuccess: (data) => setData(data),
@@ -436,6 +437,7 @@ export default function Event() {
                     onRefresh={refreshEventData}
                     event={data}
                     subscription={singleSubToReimburse}
+                    isBoardMember={isBoardMember}
                 />
             )}
             {printableLiberatorieModalOpen && (
@@ -455,7 +457,12 @@ export default function Event() {
                 />
             )}
             <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
-                {isLoading ? <Loader/> : (<>
+                {isLoading ? <Loader/> : !data ? (
+                    <Box>
+                        <Typography color="error">Impossibile caricare l'evento.</Typography>
+                        <Button onClick={() => navigate('/events/')}>Torna alla lista eventi</Button>
+                    </Box>
+                ) : (<>
                         <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}, gap: 1}}>
                             <IconButton
                                 aria-label="Torna alla lista eventi"

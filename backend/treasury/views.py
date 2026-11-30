@@ -20,7 +20,7 @@ from django.core.mail import send_mail
 from backend.project_identity import apply_workbook_identity
 from events.models import Subscription, Event
 from profiles.models import Profile
-from treasury.models import Account, ESNcard, Settings, ReimbursementRequest
+from treasury.models import Account, ESNcard, Settings, ReimbursementRequest, SumUpRefund
 from treasury.models import Transaction
 from treasury.serializers import TransactionViewSerializer, AccountDetailedViewSerializer, AccountEditSerializer, \
     AccountCreateSerializer, ESNcardEmissionSerializer, TransactionCreateSerializer, \
@@ -399,6 +399,8 @@ def transaction_detail(request, pk):
         elif request.method == 'PATCH':
             if not get_action_permissions('transaction_detail_patch', request.user):
                 return Response({'error': MSG_UNAUTHORIZED}, status=403)
+            if transaction_obj.sumup_transaction_id:
+                return Response({'error': 'Le transazioni SumUp tracciate non possono essere modificate.'}, status=409)
 
             # Executor handling: optional & nullable
             executor_raw = request.data.get('executor', '__not_provided__')
@@ -430,6 +432,8 @@ def transaction_detail(request, pk):
 
             try:
                 serializer.save()  # handles amount/account/description/receipt
+            except ValidationError as ve:
+                return Response({'error': '; '.join(ve.messages)}, status=409)
             except HttpError as he:
                 status = getattr(he, 'resp', None).status if getattr(he, 'resp', None) else None
                 if status in (500, 502, 503, 504):
@@ -449,6 +453,8 @@ def transaction_detail(request, pk):
         elif request.method == 'DELETE':
             if not get_action_permissions('transaction_detail_delete', request.user):
                 return Response({'error': MSG_UNAUTHORIZED}, status=403)
+            if transaction_obj.sumup_transaction_id:
+                return Response({'error': 'Le transazioni SumUp tracciate non possono essere eliminate.'}, status=409)
             # Allow deletion only for specific transaction types
             list_deleteable = [
                 Transaction.TransactionType.RIMBORSO_CAUZIONE,
@@ -702,9 +708,14 @@ def reimburse_deposits(request):
     deposit_amount = event.deposit or Decimal('0.00')
 
     with transaction.atomic():
+        locked_subscriptions = list(
+            Subscription.objects.select_for_update().filter(pk__in=subscriptions.values('pk')).order_by('pk')
+        )
+        if SumUpRefund.objects.filter(subscription__in=locked_subscriptions, status='pending').exists():
+            return Response({'error': 'Un rimborso SumUp è in corso o ha esito incerto.'}, status=409)
         account_locked = Account.objects.select_for_update().get(pk=account.pk)
         created = []
-        for sub in subscriptions:
+        for sub in locked_subscriptions:
             if Transaction.objects.filter(subscription=sub,
                                           type=Transaction.TransactionType.RIMBORSO_CAUZIONE).exists():
                 continue
@@ -894,6 +905,8 @@ def reimburse_quota(request):
     with transaction.atomic():
         # lock + re-check inside the transaction, so parallel requests cannot refund twice
         Subscription.objects.select_for_update().get(pk=sub.pk)
+        if SumUpRefund.objects.filter(subscription=sub, status='pending').exists():
+            return Response({'error': 'Un rimborso SumUp è in corso o ha esito incerto.'}, status=409)
         account_locked = Account.objects.select_for_update().get(pk=account.pk)
         if not quota_already_reimbursed and Transaction.objects.filter(
                 subscription=sub, type=Transaction.TransactionType.RIMBORSO_QUOTA).exists():

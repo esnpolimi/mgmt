@@ -658,7 +658,7 @@ export default memo(function EventListAccordions({
             const hasServices = Array.isArray(data?.services) && data.services.length > 0;
             const hasAnyRefundCategory = hasDeposit || hasQuota || hasServices;
             const showPaymentLinkAction = Boolean(data?.allow_online_payment && hasPayments && onSendPaymentLinks);
-            const actionsColumn = hasAnyRefundCategory ? {
+            const actionsColumn = (hasAnyRefundCategory || isBoardMember) ? {
                 accessorKey: 'actions',
                 header: 'Azioni',
                 size: showPaymentLinkAction ? 145 : 120,
@@ -701,10 +701,10 @@ export default memo(function EventListAccordions({
                         <IconButton
                             title={reimbursementsRestricted ? 'Rimborso riservato a organizzatori/Board' : 'Rimborsa'}
                             color="secondary"
-                            disabled={!canReimburseAny || reimbursementsRestricted}
+                            disabled={(!canReimburseAny && !isBoardMember) || reimbursementsRestricted}
                             onClick={e => {
                                 e.stopPropagation();
-                                if (!reimbursementsRestricted && canReimburseAny) onOpenReimburseMenu(sub);
+                                if (!reimbursementsRestricted && (canReimburseAny || isBoardMember)) onOpenReimburseMenu(sub);
                             }}
                             style={reimbursementsRestricted ? {opacity: 0.5, pointerEvents: 'none'} : {}}
                         >

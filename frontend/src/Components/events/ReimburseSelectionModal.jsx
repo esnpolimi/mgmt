@@ -19,6 +19,7 @@ import ConfirmDialog from '../ConfirmDialog';
 import Popup from '../Popup';
 import {fetchCustom, defaultErrorHandler} from '../../api/api';
 import {styleESNcardModal as style} from '../../utils/sharedStyles';
+import SumUpRefundModal from './SumUpRefundModal';
 
 function formatApiError(data, status) {
     if (!data) return `Server error (${status}) with empty response`;
@@ -56,7 +57,8 @@ function makeInitialSelection(items) {
     }, {});
 }
 
-export default function ReimburseSelectionModal({open, onClose, onRefresh, event, subscription}) {
+export default function ReimburseSelectionModal({open, onClose, onRefresh, event, subscription, isBoardMember}) {
+    const [digitalRefund, setDigitalRefund] = useState(false);
     const [isLoading, setLoading] = useState(true);
     const [accounts, setAccounts] = useState([]);
     const [selectedAccount, setSelectedAccount] = useState('');
@@ -341,6 +343,11 @@ export default function ReimburseSelectionModal({open, onClose, onRefresh, event
         return <Chip size="small" variant="outlined" color="info" label="Disponibile"/>;
     };
 
+    if (digitalRefund && isBoardMember) {
+        return <SumUpRefundModal open={open} subscription={subscription} onClose={onClose}
+                                 onBack={() => setDigitalRefund(false)}/>;
+    }
+
     return (
         <Modal open={open} onClose={() => onClose(false)}>
             <Box sx={style}>
@@ -352,6 +359,11 @@ export default function ReimburseSelectionModal({open, onClose, onRefresh, event
                         <Typography variant="h4" component="h2" gutterBottom align="center">
                             Rimborsa
                         </Typography>
+                        {isBoardMember && (
+                            <Button fullWidth variant="outlined" onClick={() => setDigitalRefund(true)}>
+                                Rimborso digitale SumUp
+                            </Button>
+                        )}
                         <Grid container spacing={1} sx={{mt: 1}}>
                             <Grid size={{xs: 12}}>
                                 <Typography>
