@@ -4,7 +4,7 @@ import ConfirmDialog from '../ConfirmDialog';
 import {fetchCustom} from '../../api/api';
 import {styleESNcardModal as style} from '../../utils/sharedStyles';
 
-const keys = ['quota', 'deposit', 'services'];
+const keys = new Set(['quota', 'deposit', 'services']);
 const formatCents = cents => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 
 function parseItems(data) {
@@ -14,7 +14,7 @@ function parseItems(data) {
     const seen = new Set();
     return data.items.map(item => {
         const amount = String(item.amount);
-        if (!keys.includes(item.key) || seen.has(item.key) || typeof item.label !== 'string' ||
+        if (!keys.has(item.key) || seen.has(item.key) || typeof item.label !== 'string' ||
             typeof item.eligible !== 'boolean' ||
             !/^\d+(\.\d{1,2})?$/.test(amount)) {
             throw new Error('Risposta SumUp non valida.');
@@ -142,7 +142,9 @@ export default function SumUpRefundModal({open, subscription, onClose, onBack}) 
             sessionStorage.removeItem(storageKey);
             setUncertain(false);
             setReload(value => value + 1);
-        } catch (_error) {
+        } catch (error) {
+            console.error('Unable to clear the local SumUp refund lock', error);
+            setUncertain(true);
             setError('Impossibile aggiornare lo stato locale del rimborso.');
         }
     };

@@ -3,6 +3,7 @@ import {Box, Button, Container, CssBaseline, TextField, Typography, Link, Circul
 import {useNavigate, useParams} from "react-router-dom";
 import {fetchCustom} from "../../api/api";
 import StatusBanner from "../../Components/StatusBanner";
+import {isValidEmail} from "../../utils/isValidEmail";
 import logo from '../../assets/esnpolimi-logo.png';
 import Alert from '@mui/material/Alert';
 
@@ -44,12 +45,6 @@ export default function EventFormLogin() {
             }
         });
     }, [id]);
-
-    // Email format validator
-    const isValidEmail = (email) => {
-        // Simple regex for email validation
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-    };
 
     // Handler for login/continue
     const handleContinue = () => {

@@ -50,7 +50,10 @@ function renderDynamicFieldValue(fieldType, value) {
         );
     }
     if (fieldType === 'm' && Array.isArray(value)) return value.join(', ');
-    if (fieldType === 'b') return value === true ? 'Si' : value === false ? 'No' : '';
+    if (fieldType === 'b') {
+        if (typeof value !== 'boolean') return '';
+        return value ? 'Si' : 'No';
+    }
     return value ?? '';
 }
 
@@ -79,7 +82,7 @@ function extractCopyableHeaderValues(headerRow) {
         .filter(th => {
             if (th.querySelector('button[title="Copia nomi colonne (Excel)"]')) return false;
             if (th.querySelector('input[type="checkbox"]')) return false;
-            if (th.hasAttribute('data-profile-header')) return false;
+            if ('profileHeader' in th.dataset) return false;
             const txt = th.innerText.trim();
             if (txt === 'Profilo') return false;
             return txt !== 'Azioni';
@@ -96,7 +99,7 @@ function extractCopyableRowValues(rowElement) {
         .filter(td => {
             if (td.querySelector('button[title="Copia riga (Excel)"]')) return false;
             if (td.querySelector('input[type="checkbox"]')) return false;
-            if (td.hasAttribute('data-profile-cell')) return false;
+            if ('profileCell' in td.dataset) return false;
             if (td.querySelector('button[title="Modifica Risposte Form"]')) return false;
             return true;
         })

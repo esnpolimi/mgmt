@@ -38,9 +38,9 @@ export default function ESNcardEmissionModal({open, profile, onClose}) {
             void fetchCustom("GET", '/esncard_fees/', {
                 onSuccess: (json) => {
                     if (profile.latest_esncard && profile.latest_esncard?.is_valid)
-                        setAmount(parseFloat(json.esncard_lost_fee.replace('€', '')));
+                        setAmount(Number.parseFloat(json.esncard_lost_fee.replace('€', '')));
                     else
-                        setAmount(parseFloat(json.esncard_release_fee.replace('€', '')));
+                        setAmount(Number.parseFloat(json.esncard_release_fee.replace('€', '')));
                 },
                 onError: (err) => defaultErrorHandler(err, setPopup),
                 onFinally: () => setLoading(false)

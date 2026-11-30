@@ -34,7 +34,7 @@ const transactionTypes = [
 ];
 
 export default function TransactionsList() {
-    const eventId = parseInt(useParams().id, 10) || null;
+    const eventId = Number.parseInt(useParams().id, 10) || null;
     const [isLoading, setLoading] = useState(true);
     const [transactions, setTransactions] = useState([]);
     const [accounts, setAccounts] = useState([]);

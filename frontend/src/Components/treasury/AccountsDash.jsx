@@ -1,5 +1,5 @@
 import {useEffect, useState, useMemo} from 'react';
-import {MRT_Table, useMaterialReactTable} from 'material-react-table';
+import {MRT_Table as MrtTable, useMaterialReactTable} from 'material-react-table';
 import {accountDisplayNames as names} from '../../utils/displayAttributes';
 import {fetchCustom, defaultErrorHandler} from '../../api/api';
 import {MRT_Localization_IT} from 'material-react-table/locales/it';
@@ -81,7 +81,7 @@ export default function AccountsDash() {
             </Box>
             {isLoading ? <Loader/> : (
                 <Box sx={{width: '100%', overflowX: 'auto'}}>
-                    <MRT_Table table={table}/>
+                    <MrtTable table={table}/>
                 </Box>
             )}
             {popup && <Popup key={popup.id} message={popup.message} state={popup.state}/>}

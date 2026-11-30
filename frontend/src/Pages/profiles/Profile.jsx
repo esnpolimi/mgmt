@@ -35,7 +35,7 @@ import Sidebar from "../../Components/Sidebar";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SubscriptionModal from "../../Components/events/SubscriptionModal";
 import EventSelectorModal from "../../Components/profiles/EventSelectorModal";
-import {MRT_Table, useMaterialReactTable} from 'material-react-table';
+import {MRT_Table as MrtTable, useMaterialReactTable} from 'material-react-table';
 import {MRT_Localization_IT} from 'material-react-table/locales/it';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -80,7 +80,7 @@ export default function Profile() {
     const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
     const [subscriptionEvent, setSubscriptionEvent] = useState(null);
     const [eventSelectorModalOpen, setEventSelectorModalOpen] = useState(false);
-    const [subscriptions, setSubscriptions] = useState([]); // For MRT_Table
+    const [subscriptions, setSubscriptions] = useState([]);
     const [organizedEvents, setOrganizedEvents] = useState([]);
     const [showSubscriptions, setShowSubscriptions] = useState(false);
     const [showOrganizedEvents, setShowOrganizedEvents] = useState(false);
@@ -189,7 +189,8 @@ export default function Profile() {
     const isBoardMember = user?.groups?.includes('Board');
     const isProfileOwner = user?.profile?.id === profile?.id;
     const latestESNcard = profile?.latest_esncard || null;
-    const createButtonText = latestESNcard ? (latestESNcard.is_valid ? 'Card Smarrita' : 'Rinnova') : 'Rilascia';
+    let createButtonText = 'Rilascia';
+    if (latestESNcard) createButtonText = latestESNcard.is_valid ? 'Card Smarrita' : 'Rinnova';
     const canViewReimbursements = (isBoardMember || isProfileOwner) && profileType === 'ESNer';
     const canManualVerify =
         isBoardMember &&
@@ -1596,7 +1597,7 @@ export default function Profile() {
                                     </Box>
                                     <Collapse in={showSubscriptions} timeout="auto" unmountOnExit>
                                         <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
-                                            <MRT_Table table={subscriptionsTable}/>
+                                            <MrtTable table={subscriptionsTable}/>
                                         </Box>
                                     </Collapse>
                                 </Card>
@@ -1631,7 +1632,7 @@ export default function Profile() {
                                             </Box>
                                             <Collapse in={showOrganizedEvents} timeout="auto" unmountOnExit>
                                                 <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
-                                                    <MRT_Table table={organizedEventsTable}/>
+                                                    <MrtTable table={organizedEventsTable}/>
                                                 </Box>
                                             </Collapse>
                                         </Card>
@@ -1659,7 +1660,7 @@ export default function Profile() {
                                         </Box>
                                         <Collapse in={showReimbursements} timeout="auto" unmountOnExit>
                                             <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
-                                                {reimbursementsLoading ? <Loader/> : <MRT_Table table={reimbursementsTable}/>}
+                                                {reimbursementsLoading ? <Loader/> : <MrtTable table={reimbursementsTable}/>}
                                             </Box>
                                         </Collapse>
                                     </Card>

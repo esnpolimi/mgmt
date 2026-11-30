@@ -10,6 +10,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import {defaultErrorHandler, fetchCustom} from "../api/api";
 import countryCodes from "../data/countryCodes.json";
 import {profileDisplayNames} from "../utils/displayAttributes";
+import {isValidEmail} from "../utils/isValidEmail";
 import StatusBanner from "../Components/StatusBanner";
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
@@ -192,8 +193,7 @@ export default function ESNerForm() {
         } else newErrors.person_code = [false, ''];
 
         // Email format regex (simple version)
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (formData.email && !emailRegex.test(formData.email)) {
+        if (formData.email && !isValidEmail(formData.email)) {
             newErrors.email = [true, 'Formato email non valido'];
             valid = false;
         }

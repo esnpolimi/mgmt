@@ -30,6 +30,8 @@ from rest_framework.decorators import api_view, permission_classes
 from backend.project_identity import build_pdf_metadata
 
 PERM_VIEW_EVENT = 'events.view_event'
+PERM_CHANGE_EVENT = 'events.change_event'
+PERM_CHANGE_SUBSCRIPTION = 'events.change_subscription'
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -58,6 +60,9 @@ logger = logging.getLogger(__name__)
 PAYMENT_SOLD_OUT_MESSAGE = (
     "All spots are currently sold out unfortunately, so we cannot accept your subscription at the moment. "
     "Thank you for filling out the form. Please wait for any notifications from the ESN team."
+)
+PAYMENT_ESNCARD_REQUIRED_MESSAGE = (
+    "A valid ESNcard is required for online payment. Please renew your ESNcard before paying."
 )
 
 WHATSAPP_TOKEN_SALT = 'events.subscription.whatsapp'
@@ -379,18 +384,18 @@ def get_action_permissions(request, action, default_perm=None):
     # Define permissions per action
     perms_map = {
         'event_detail_GET': PERM_VIEW_EVENT,
-        'event_detail_PATCH': 'events.change_event',
+        'event_detail_PATCH': PERM_CHANGE_EVENT,
         'event_detail_DELETE': 'events.delete_event',
         'subscription_detail_GET': 'events.view_subscription',
-        'subscription_detail_PATCH': 'events.change_subscription',
+        'subscription_detail_PATCH': PERM_CHANGE_SUBSCRIPTION,
         'subscription_detail_DELETE': 'events.delete_subscription',
         'event_creation_POST': 'events.add_event',
         'subscription_create_POST': 'events.add_subscription',
-        'move_subscriptions_POST': 'events.change_subscription',
+        'move_subscriptions_POST': PERM_CHANGE_SUBSCRIPTION,
         'events_list_GET': PERM_VIEW_EVENT,
         'generate_liberatorie_pdf_POST': None,  # Special case: Board only (handled below)
         'printable_liberatorie_GET': None,  # Special case: Board only (handled below)
-        'link_event_to_lists_POST': 'events.change_event',
+        'link_event_to_lists_POST': PERM_CHANGE_EVENT,
         'available_events_for_sharing_GET': PERM_VIEW_EVENT,
     }
     
@@ -2496,7 +2501,7 @@ def event_form_submit(request, event_id):
             "payment_blocked": payment_blocked,
             "payment_blocked_reason": "esncard_expired" if payment_blocked else None,
             "payment_blocked_message": (
-                "A valid ESNcard is required for online payment. Please renew your ESNcard before paying."
+                PAYMENT_ESNCARD_REQUIRED_MESSAGE
                 if payment_blocked else ""
             ),
             "capacity_blocked": capacity_blocked,
@@ -2560,8 +2565,14 @@ def subscription_payment_status(_, pk):
         and not _subscription_payment_already_registered(sub)
         and _is_payment_blocked_by_full_lists(sub)
     )
+    blocked_reason = None
+    blocked_message = ""
     if esncard_payment_blocked:
-        payment_blocked = True
+        blocked_reason = "esncard_expired"
+        blocked_message = PAYMENT_ESNCARD_REQUIRED_MESSAGE
+    elif payment_blocked:
+        blocked_reason = "sold_out"
+        blocked_message = PAYMENT_SOLD_OUT_MESSAGE
 
     return Response({
         "subscription_id": sub.pk,
@@ -2571,14 +2582,9 @@ def subscription_payment_status(_, pk):
         "services_status": services_status,
         "sumup_checkout_id": sub.sumup_checkout_id,
         "sumup_transaction_id": sub.sumup_transaction_id,
-        "payment_blocked": payment_blocked,
-        "payment_blocked_reason": (
-            "esncard_expired" if esncard_payment_blocked else "sold_out" if payment_blocked else None
-        ),
-        "payment_blocked_message": (
-            "A valid ESNcard is required for online payment. Please renew your ESNcard before paying."
-            if esncard_payment_blocked else PAYMENT_SOLD_OUT_MESSAGE if payment_blocked else ""
-        ),
+        "payment_blocked": esncard_payment_blocked or payment_blocked,
+        "payment_blocked_reason": blocked_reason,
+        "payment_blocked_message": blocked_message,
     }, status=200)
 
 
@@ -2665,7 +2671,7 @@ def subscription_process_payment(request, pk):
             return Response({
                 "status": "BLOCKED",
                 "error": "esncard_expired",
-                "message": "A valid ESNcard is required for online payment. Please renew your ESNcard before paying.",
+                "message": PAYMENT_ESNCARD_REQUIRED_MESSAGE,
             }, status=403)
 
         should_block_payment = bool(
@@ -2781,7 +2787,7 @@ def _user_can_manage_event_payment_links(user, event):
     profile = getattr(user, 'profile', None)
     if profile and EventOrganizer.objects.filter(event=event, profile=profile).exists():
         return True
-    return user.has_perm('events.change_subscription') or user.has_perm('events.change_event')
+    return user.has_perm(PERM_CHANGE_SUBSCRIPTION) or user.has_perm(PERM_CHANGE_EVENT)
 
 
 def _reconcile_paid_remote_checkout(subscription_id, remote_data):

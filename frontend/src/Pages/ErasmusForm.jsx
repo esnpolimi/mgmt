@@ -11,6 +11,7 @@ import {green} from '@mui/material/colors';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import {defaultErrorHandler, fetchCustom} from "../api/api";
 import countryCodes from "../data/countryCodes.json";
+import {isValidEmail} from "../utils/isValidEmail";
 import StatusBanner from '../Components/StatusBanner';
 import Link from '@mui/material/Link';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -145,8 +146,7 @@ export default function ErasmusForm() {
         } else newErrors.person_code = [false, ''];
 
         // Email format regex (simple version)
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (formData.email && !emailRegex.test(formData.email)) {
+        if (formData.email && !isValidEmail(formData.email)) {
             newErrors.email = [true, 'Invalid email format'];
             valid = false;
         }

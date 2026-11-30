@@ -21,6 +21,7 @@ from rest_framework.exceptions import NotFound
 from django.core.paginator import InvalidPage
 
 MSG_INTERNAL_ERROR = 'Errore interno del server.'
+MSG_PROFILE_NOT_FOUND = 'Il profilo non esiste.'
 
 from events.models import Subscription, EventOrganizer
 from events.serializers import SubscriptionSerializer, OrganizedEventSerializer
@@ -356,7 +357,7 @@ def manual_verify_profile_email(request, pk):
     try:
         profile = Profile.objects.get(pk=pk)
     except Profile.DoesNotExist:
-        return Response({'error': 'Il profilo non esiste.'}, status=404)
+        return Response({'error': MSG_PROFILE_NOT_FOUND}, status=404)
 
     if profile.enabled and profile.email_is_verified:
         return Response({'message': 'Profilo già attivo e email già verificata.'}, status=200)
@@ -396,7 +397,7 @@ def resend_verification_email(request, pk):
     try:
         profile = Profile.objects.get(pk=pk)
     except Profile.DoesNotExist:
-        return Response({'error': 'Il profilo non esiste.'}, status=404)
+        return Response({'error': MSG_PROFILE_NOT_FOUND}, status=404)
 
     if profile.email_is_verified:
         return Response({'error': 'Email già verificata.'}, status=400)
@@ -529,7 +530,7 @@ def profile_detail(request, pk):
         else:
             return Response({'error': 'Metodo non supportato.'}, status=405)
     except Profile.DoesNotExist:
-        return Response({'error': 'Il profilo non esiste.'}, status=404)
+        return Response({'error': MSG_PROFILE_NOT_FOUND}, status=404)
 # Endpoint to create document
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])

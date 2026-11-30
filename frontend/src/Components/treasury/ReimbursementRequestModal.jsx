@@ -130,7 +130,7 @@ export default function ReimbursementRequestModal({open, onClose}) {
             }
         } else {
             body = {
-                amount: parseFloat(data.amount),
+                amount: Number.parseFloat(data.amount),
                 payment: data.payment,
                 description: data.description,
             };

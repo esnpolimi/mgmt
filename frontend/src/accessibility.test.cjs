@@ -98,6 +98,19 @@ test('ErasmusForm avoids mismatched document-type labelId and number-type phone 
     assert.ok(source.includes('<FormHelperText error sx={{ml: 4}}>This declaration is required</FormHelperText>'));
 });
 
+test('public email validation preserves the accepted format without backtracking', () => {
+    const source = readFileSync(join(__dirname, 'utils/isValidEmail.js'), 'utf8');
+    const {code} = transformSync(source, {format: 'cjs'});
+    const module = {exports: {}};
+    runInNewContext(code, {module, exports: module.exports});
+    const {isValidEmail} = module.exports;
+    assert.equal(isValidEmail('name+tag@example.co.uk'), true);
+    assert.equal(isValidEmail('name@example.co.'), true);
+    for (const invalid of ['name@.example', 'name@example.', 'name@@example.com', 'name@example.com\n', `name@${'.'.repeat(100_000)} `]) {
+        assert.equal(isValidEmail(invalid), false);
+    }
+});
+
 test('LegalFooter renders accessible footer landmark and external license link', () => {
     const LegalFooter = loadComponent('Components/LegalFooter.jsx', {
         '../utils/projectIdentity': {

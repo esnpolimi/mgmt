@@ -363,11 +363,9 @@ export default function Event() {
                 if (skippedCount > 0) parts.push(`${skippedCount} saltate (già pagate o senza email)`);
                 if (failedCount > 0) parts.push(`${failedCount} non riuscite`);
 
-                const state = failedCount > 0 && sentCount === 0
-                    ? "error"
-                    : (failedCount > 0 || skippedCount > 0)
-                        ? "warning"
-                        : "success";
+                let state = "success";
+                if (failedCount > 0 && sentCount === 0) state = "error";
+                else if (failedCount > 0 || skippedCount > 0) state = "warning";
                 setPopup({message: parts.join(' · '), state, id: Date.now()});
 
                 const reconciledRemote = (resp?.skipped || []).some(item => item.reconciled_remote);
@@ -457,12 +455,14 @@ export default function Event() {
                 />
             )}
             <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
-                {isLoading ? <Loader/> : !data ? (
+                {isLoading && <Loader/>}
+                {!isLoading && !data && (
                     <Box>
                         <Typography color="error">Impossibile caricare l'evento.</Typography>
                         <Button onClick={() => navigate('/events/')}>Torna alla lista eventi</Button>
                     </Box>
-                ) : (<>
+                )}
+                {!isLoading && data && (<>
                         <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}, gap: 1}}>
                             <IconButton
                                 aria-label="Torna alla lista eventi"

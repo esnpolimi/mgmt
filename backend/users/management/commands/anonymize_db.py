@@ -152,9 +152,9 @@ def _get_user_fk_targets() -> list[tuple[type, str]]:
     for model in apps.get_models(include_auto_created=True):
         for field in model._meta.concrete_fields:
             rel_model = getattr(field, "related_model", None)
-            if rel_model is User:
-                targets.append((model, field.attname))
-            elif rel_model is Profile and getattr(field, "to_fields", None) == ["email"]:
+            if rel_model is User or (
+                rel_model is Profile and getattr(field, "to_fields", None) == ["email"]
+            ):
                 targets.append((model, field.attname))
 
     # Deduplicate while preserving order
@@ -314,11 +314,10 @@ class Command(BaseCommand):
         self._check_environment_safety(force)
         self._confirm_execution(dry_run, auto_yes)
 
-        with _suppress_db_audit(), _relaxed_foreign_keys():
-            with transaction.atomic():
-                stats, samples = self._anonymize_all(dev_password=dev_password, seed=seed)
-                if dry_run:
-                    transaction.set_rollback(True)
+        with _suppress_db_audit(), _relaxed_foreign_keys(), transaction.atomic():
+            stats, samples = self._anonymize_all(dev_password=dev_password, seed=seed)
+            if dry_run:
+                transaction.set_rollback(True)
 
         self._print_summary(stats, samples, dev_password=dev_password, dry_run=dry_run)
 

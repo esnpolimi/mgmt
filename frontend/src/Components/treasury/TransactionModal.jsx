@@ -102,7 +102,7 @@ export default function TransactionModal({open, onClose, transaction}) {
             newErrors.account = [true, 'Seleziona una Cassa'];
             hasError = true;
         } else newErrors.account = [false, ''];
-        if (!data.amount || isNaN(Number(data.amount))) {
+        if (!data.amount || Number.isNaN(Number(data.amount))) {
             newErrors.amount = [true, 'Inserisci un importo valido'];
             hasError = true;
         } else newErrors.amount = [false, ''];
@@ -128,7 +128,7 @@ export default function TransactionModal({open, onClose, transaction}) {
         if (data.created_at) {
             payload.created_at = new Date(data.created_at).toISOString();
         }
-        if (transaction && (amount !== parseFloat(transaction.amount) || data.account !== (transaction.account?.id || transaction.account))) {
+        if (transaction && (amount !== Number.parseFloat(transaction.amount) || data.account !== (transaction.account?.id || transaction.account))) {
             const accName = accounts.find(acc => acc.id === data.account)?.name || '';
             setConfirmDialog({
                 open: true,

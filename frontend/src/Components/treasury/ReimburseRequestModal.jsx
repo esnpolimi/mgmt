@@ -62,8 +62,9 @@ export default function ReimburseRequestModal({open, onClose, requestData, onRei
             description: description,
             receipt_link: receiptLink,
         };
-        if (amount && !isNaN(parseFloat(amount))) {
-            payload.amount = parseFloat(amount);
+        const parsedAmount = Number.parseFloat(amount);
+        if (amount && !Number.isNaN(parsedAmount)) {
+            payload.amount = parsedAmount;
         }
         void fetchCustom('PATCH', `/reimbursement_request/${requestData.id}/`, {
             body: payload,

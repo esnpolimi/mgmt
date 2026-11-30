@@ -25,6 +25,7 @@ import ProfileSearch from "../ProfileSearch";
 import Popup from "../Popup";
 import EditAnswersModal from "./EditAnswersModal";
 import {COORDINATION_SECTIONS} from "../../utils/coordinationSections";
+import {isValidEmail} from "../../utils/isValidEmail";
 
 export default function SubscriptionModal({
                                               open,
@@ -167,7 +168,7 @@ export default function SubscriptionModal({
         if (!data.profile_id && data.external_name) {
             arr.push({
                 field: 'external_email',
-                value: data.external_email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.external_email),
+                value: isValidEmail(data.external_email),
                 message: "Inserire una email valida"
             });
         }

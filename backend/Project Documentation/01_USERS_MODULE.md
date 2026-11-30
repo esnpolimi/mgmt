@@ -43,7 +43,7 @@ Base path: /backend/
 | Endpoint | Method | Auth Required | Notes |
 |---|---|---|---|
 | /login/ | POST | no | only `@esnpolimi.it` domain is accepted |
-| /logout/ | POST | no | blacklists refresh token if present, clears cookies |
+| /logout/ | POST | no | blacklists the cookie's refresh token, falling back to the request body for legacy clients |
 | /api/token/ | POST | no | token pair creation; subject to the auth-attempt limit |
 | /api/token/refresh/ | POST | no | refresh da cookie |
 | /api/token/verify/ | POST | no | token verification |
@@ -72,12 +72,18 @@ Base path: /backend/
 3. `profile.email_is_verified` must be `true`.
 4. Response includes token pair and user metadata.
 5. ESNer users stay inactive until email verification completes.
+6. The OIDC login form leaves initial focus to the browser and assistive
+   technology so users can read the page before reaching the credentials fields.
 
 ### 4.2 Refresh Rules
 
 1. Refresh token is read from an httpOnly cookie.
 2. Missing cookie -> `400`.
 3. Invalid/expired token -> `401`.
+4. The frontend uses the cookie for both refresh and logout and no longer
+   stores the refresh token in browser storage. It rejects malformed or expired
+   access tokens and validates the user claims needed by protected routes.
+   The server still verifies signatures and enforces permissions.
 
 ### 4.3 Password Reset Rules
 
