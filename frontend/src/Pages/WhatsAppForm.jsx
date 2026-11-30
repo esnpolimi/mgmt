@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
     Box,
     Button,
@@ -22,6 +22,7 @@ export default function WhatsAppForm() {
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [statusMessage, setStatusMessage] = useState(null);
+    const bannerRef = useRef(null);
 
     const [formData, setFormData] = useState({
         email: '',
@@ -117,12 +118,15 @@ export default function WhatsAppForm() {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (!validate()) return;
+        if (!validate()) {
+            window.setTimeout(() => document.querySelector('[aria-invalid="true"]')?.focus(), 0);
+            return;
+        }
 
         setIsLoading(true);
         setStatusMessage(null);
 
-        fetchCustom('POST', '/content/whatsapp-register/', {
+        void fetchCustom('POST', '/content/whatsapp-register/', {
             auth: false,
             body: formData,
             onSuccess: (data) => {
@@ -136,7 +140,8 @@ export default function WhatsAppForm() {
                 if (response?.status === 403) {
                     setIsSubmitted(true);
                 } else {
-                    defaultErrorHandler(response, setStatusMessage);
+                    void defaultErrorHandler(response, setStatusMessage);
+                    window.setTimeout(() => bannerRef.current?.focus(), 0);
                 }
             },
             onFinally: () => setIsLoading(false),
@@ -146,14 +151,14 @@ export default function WhatsAppForm() {
     /* ── Result screen (shown after any successful submit) ── */
     if (isSubmitted) {
         return (
-            <Box sx={{ maxWidth: 600, margin: 'auto', mt: 8, mb: 8, px: 4, textAlign: 'center' }}>
+            <Box component="main" sx={{ maxWidth: 600, margin: 'auto', mt: { xs: 4, sm: 8 }, mb: 8, px: { xs: 2, sm: 4 }, textAlign: 'center' }}>
                 <img
                     src={logo}
                     alt="ESN Polimi Logo"
-                    style={{ height: '15vh', marginBottom: 16, display: 'block', marginLeft: 'auto', marginRight: 'auto' }}
+                    style={{ height: '15vh', maxWidth: '100%', objectFit: 'contain', marginBottom: 16, display: 'block', marginLeft: 'auto', marginRight: 'auto' }}
                 />
-                <CheckCircleOutlineIcon sx={{ fontSize: 80, color: green[500], mb: 2 }} />
-                <Typography variant="h5" gutterBottom>
+                <CheckCircleOutlineIcon aria-hidden="true" sx={{ fontSize: 80, color: green[500], mb: 2 }} />
+                <Typography variant="h5" component="h1" gutterBottom>
                     Form submitted successfully!
                 </Typography>
                 <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
@@ -180,11 +185,11 @@ export default function WhatsAppForm() {
 
     /* ── Form ── */
     return (
+        <Box component="main" sx={{ maxWidth: 800, margin: 'auto', mt: { xs: 3, sm: 5 }, mb: 5, px: { xs: 2, sm: 4 } }}>
         <Box
             component="form"
             noValidate
             onSubmit={handleSubmit}
-            sx={{ maxWidth: 800, margin: 'auto', mt: 5, mb: 5, px: 4 }}
         >
             {/* Logo */}
             <img
@@ -192,6 +197,8 @@ export default function WhatsAppForm() {
                 alt="ESN Polimi Logo"
                 style={{
                     height: '20vh',
+                    maxWidth: '100%',
+                    objectFit: 'contain',
                     marginBottom: 8,
                     display: 'block',
                     marginLeft: 'auto',
@@ -200,7 +207,7 @@ export default function WhatsAppForm() {
             />
 
             {/* Title */}
-            <Typography variant="h4" align="center" gutterBottom sx={{ mt: 2 }}>
+            <Typography variant="h4" component="h1" align="center" gutterBottom sx={{ mt: 2 }}>
                 WhatsApp Group ESN Politecnico Milano
             </Typography>
 
@@ -210,7 +217,7 @@ export default function WhatsAppForm() {
             </Typography>
 
             {statusMessage && (
-                <StatusBanner message={statusMessage.message} state={statusMessage.state} />
+                <StatusBanner bannerRef={bannerRef} message={statusMessage.message} state={statusMessage.state} />
             )}
 
             <Typography
@@ -231,6 +238,7 @@ export default function WhatsAppForm() {
                         variant="outlined"
                         name="email"
                         type="email"
+                        autoComplete="email"
                         fullWidth
                         value={formData.email}
                         onChange={handleChange}
@@ -250,6 +258,7 @@ export default function WhatsAppForm() {
                         label="First Name *"
                         variant="outlined"
                         name="first_name"
+                        autoComplete="given-name"
                         fullWidth
                         value={formData.first_name}
                         onChange={handleChange}
@@ -265,6 +274,7 @@ export default function WhatsAppForm() {
                             label="Last Name *"
                             variant="outlined"
                             name="last_name"
+                            autoComplete="family-name"
                             fullWidth
                             value={formData.last_name}
                             onChange={handleChange}
@@ -284,6 +294,7 @@ export default function WhatsAppForm() {
                 {/* ── International student ── */}
                 <Grid size={{ xs: 12 }}>
                     <FormLabel
+                        id="international-student-label"
                         component="legend"
                         error={formErrors.is_international[0]}
                         sx={{ mb: 1, display: 'block' }}
@@ -294,13 +305,14 @@ export default function WhatsAppForm() {
                         value={formData.is_international}
                         exclusive
                         onChange={handleIsInternational}
+                        aria-labelledby="international-student-label"
                         color={formErrors.is_international[0] ? 'error' : 'primary'}
                     >
                         <ToggleButton value={true}>Yes</ToggleButton>
                         <ToggleButton value={false}>No</ToggleButton>
                     </ToggleButtonGroup>
                     {formErrors.is_international[0] && (
-                        <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
+                        <Typography variant="caption" color="error" role="alert" sx={{ display: 'block', mt: 0.5 }}>
                             {formErrors.is_international[1]}
                         </Typography>
                     )}
@@ -355,6 +367,7 @@ export default function WhatsAppForm() {
             >
                 {isLoading ? <CircularProgress size={24} color="inherit" /> : 'Submit'}
             </Button>
+        </Box>
         </Box>
     );
 }

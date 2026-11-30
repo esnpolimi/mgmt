@@ -27,7 +27,7 @@ export default function WishlistSubmissions() {
     });
 
     useEffect(() => {
-        load();
+        void load();
     }, []);
 
     const updateStatus = (item, status) => fetchCustom('PATCH', '/content/wishlist-submissions/', {
@@ -116,20 +116,20 @@ export default function WishlistSubmissions() {
         }),
     });
 
-    return <Box>
+    return <Box component="main">
         <Sidebar/>
-        <Box sx={{mx: '5%', mb: 6}}>
+        <Box sx={{mx: {xs: 2, sm: '5%'}, mb: 6}}>
             <Box sx={{display: 'flex', alignItems: 'center', gap: 0.5, mb: 3}}>
-                <Typography variant="h4">Wishlist</Typography>
+                <Typography variant="h4" component="h1">Wishlist</Typography>
                 <Tooltip title="Fai doppio click sul campo Stato per modificarlo">
                     <IconButton size="small" aria-label="Informazioni modifica stato">
                         <InfoOutlinedIcon/>
                     </IconButton>
                 </Tooltip>
             </Box>
-            <Box sx={{display: 'flex', gap: 1, alignItems: 'center', mb: 3}}>
+            <Box sx={{display: 'flex', gap: 1, alignItems: 'stretch', flexDirection: {xs: 'column', sm: 'row'}, mb: 3}}>
                 <TextField fullWidth size="small" label="Link del form da condividere" value={formUrl} slotProps={{input: {readOnly: true}}}/>
-                <Button variant="outlined" startIcon={copied ? <CheckIcon/> : <ContentCopyIcon/>} onClick={copyFormUrl}>
+                <Button variant="outlined" sx={{flexShrink: 0}} startIcon={copied ? <CheckIcon/> : <ContentCopyIcon/>} onClick={copyFormUrl}>
                     {copied ? 'Copiato' : 'Copia'}
                 </Button>
             </Box>

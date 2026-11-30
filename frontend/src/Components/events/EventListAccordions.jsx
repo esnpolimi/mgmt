@@ -24,7 +24,8 @@ import {
     ContentCopy as ContentCopyIcon,
     Check as CheckIcon,
     ArrowUpward as ArrowUpwardIcon,
-    ArrowDownward as ArrowDownwardIcon
+    ArrowDownward as ArrowDownwardIcon,
+    ForwardToInbox as ForwardToInboxIcon
 } from '@mui/icons-material';
 import {MaterialReactTable, useMaterialReactTable} from 'material-react-table';
 import {MRT_Localization_IT} from "material-react-table/locales/it";
@@ -49,7 +50,10 @@ function renderDynamicFieldValue(fieldType, value) {
         );
     }
     if (fieldType === 'm' && Array.isArray(value)) return value.join(', ');
-    if (fieldType === 'b') return value === true ? 'Si' : value === false ? 'No' : '';
+    if (fieldType === 'b') {
+        if (typeof value !== 'boolean') return '';
+        return value ? 'Si' : 'No';
+    }
     return value ?? '';
 }
 
@@ -59,6 +63,18 @@ function toExcelSafe(value) {
     return /^[=+\-@]/.test(s) ? `'${s}` : value;
 }
 
+function isSubscriptionUnpaid(sub) {
+    if (!sub || sub.sumup_transaction_id) return false;
+    const quotaPending = sub.status_quota === 'pending';
+    const depositPending = sub.status_cauzione === 'pending';
+    const servicesPending = Number(sub.services_total || 0) > 0 && sub.status_services === 'pending';
+    return quotaPending || depositPending || servicesPending;
+}
+
+function getSubscriptionRecipientEmail(sub) {
+    return sub?.profile?.email || sub?.additional_data?.form_email || sub?.additional_data?.external_email || '';
+}
+
 function extractCopyableHeaderValues(headerRow) {
     if (!headerRow) return [];
     const ths = Array.from(headerRow.querySelectorAll('th'));
@@ -66,7 +82,7 @@ function extractCopyableHeaderValues(headerRow) {
         .filter(th => {
             if (th.querySelector('button[title="Copia nomi colonne (Excel)"]')) return false;
             if (th.querySelector('input[type="checkbox"]')) return false;
-            if (th.hasAttribute('data-profile-header')) return false;
+            if ('profileHeader' in th.dataset) return false;
             const txt = th.innerText.trim();
             if (txt === 'Profilo') return false;
             return txt !== 'Azioni';
@@ -83,7 +99,7 @@ function extractCopyableRowValues(rowElement) {
         .filter(td => {
             if (td.querySelector('button[title="Copia riga (Excel)"]')) return false;
             if (td.querySelector('input[type="checkbox"]')) return false;
-            if (td.hasAttribute('data-profile-cell')) return false;
+            if ('profileCell' in td.dataset) return false;
             if (td.querySelector('button[title="Modifica Risposte Form"]')) return false;
             return true;
         })
@@ -190,7 +206,7 @@ const CopyHeadersButton = memo(function CopyHeadersButton() {
 
     return (
         <Box sx={{display: 'flex', alignItems: 'center'}}>
-            <IconButton size="small" onClick={handleCopyHeaders} title="Copia nomi colonne (Excel)">
+            <IconButton size="small" onClick={handleCopyHeaders} aria-label="Copia nomi colonne (Excel)" title="Copia nomi colonne (Excel)">
                 {copiedHead ? <CheckIcon fontSize="inherit" color="success"/> : <ContentCopyIcon fontSize="inherit"/>}
             </IconButton>
             {copiedHead && (
@@ -221,7 +237,7 @@ const CopyRowButton = memo(function CopyRowButton({row}) {
 
     return (
         <Box sx={{display: 'flex', alignItems: 'center'}}>
-            <IconButton size="small" onClick={handleCopy} title="Copia riga (Excel)">
+            <IconButton size="small" onClick={handleCopy} aria-label="Copia riga (Excel)" title="Copia riga (Excel)">
                 {copied ? <CheckIcon fontSize="inherit" color="success"/> : <ContentCopyIcon fontSize="inherit"/>}
             </IconButton>
             {copied && (
@@ -242,6 +258,8 @@ export default memo(function EventListAccordions({
                                                      onOpenReimburseMenu,
                                                      onOpenPrintableLibetatorie,
                                                      onOpenEditAnswers,
+                                                     onSendPaymentLinks,
+                                                     sendingPaymentLink,
                                                      canChangeSubscription,
                                                      canChangeTransactions,
                                                      isBoardMember,
@@ -356,6 +374,7 @@ export default memo(function EventListAccordions({
             const technicalAdditionalFields = new Set([
                 'subscription_confirmation_email_sent',
                 'payment_confirmation_email_sent',
+                'online_payment_link_email_sent',
                 'subscription_confirmation_email_sent_at',
                 'payment_confirmation_email_sent_at',
                 'form_email'
@@ -427,7 +446,7 @@ export default memo(function EventListAccordions({
                     const val = sub.form_data?.[field.name];
                     return renderDynamicFieldValue(field.type, val);
                 },
-                muiTableHeadCellProps: {sx: {color: 'orange'}}
+                muiTableHeadCellProps: {sx: {color: '#b25000'}}
             })) : [];
 
             // Form notes (orange)
@@ -436,7 +455,7 @@ export default memo(function EventListAccordions({
                 header: 'Note Form',
                 size: 50,
                 Cell: ({row}) => row.original.form_notes || '',
-                muiTableHeadCellProps: {sx: {color: 'orange'}}
+                muiTableHeadCellProps: {sx: {color: '#b25000'}}
             } : null;
 
             // Additional fields (keep magenta / purple)
@@ -456,8 +475,17 @@ export default memo(function EventListAccordions({
                 muiTableHeadCellProps: {sx: {color: 'mediumvioletred'}}
             })) : [];
 
-            // Order: profile fields, form fields, form notes, additional fields
+            // Coordination events: section chosen by the subscriber (useful in Waiting/Form/custom lists)
+            const sectionColumns = data.is_coordination ? [{
+                accessorKey: 'section_label',
+                header: 'Sezione',
+                size: 50,
+                Cell: ({row}) => row.original.section_label || '',
+            }] : [];
+
+            // Order: section, profile fields, form fields, form notes, additional fields
             dynamicColumns = [
+                ...sectionColumns,
                 ...dynamicColumns,
                 ...formFieldColumns,
                 ...(formNotesColumn ? [formNotesColumn] : []),
@@ -632,10 +660,11 @@ export default memo(function EventListAccordions({
             // Actions column (sticky/pinned left)
             const hasServices = Array.isArray(data?.services) && data.services.length > 0;
             const hasAnyRefundCategory = hasDeposit || hasQuota || hasServices;
-            const actionsColumn = hasAnyRefundCategory ? {
+            const showPaymentLinkAction = Boolean(data?.allow_online_payment && hasPayments && onSendPaymentLinks);
+            const actionsColumn = (hasAnyRefundCategory || isBoardMember) ? {
                 accessorKey: 'actions',
                 header: 'Azioni',
-                size: 120,
+                size: showPaymentLinkAction ? 145 : 120,
                 enableSorting: false,
                 enableColumnActions: false,
                 Cell: ({row}) => {
@@ -647,6 +676,18 @@ export default memo(function EventListAccordions({
 
                     // --- Disable reimbursement if event.reimbursements_by_organizers_only is true and user is not allowed ---
                     const reimbursementsRestricted = data.reimbursements_by_organizers_only && !(isBoardMember || isOrganizer);
+
+                    const isUnpaid = isSubscriptionUnpaid(sub);
+                    const recipientEmail = getSubscriptionRecipientEmail(sub);
+                    const paymentLinkTooltip = !canChangeSubscription
+                        ? 'Non hai i permessi per inviare il link di pagamento'
+                        : !isUnpaid
+                            ? 'Iscrizione già pagata'
+                            : !recipientEmail
+                                ? 'Nessun indirizzo email disponibile'
+                                : sub.sumup_checkout_id
+                                    ? 'Reinvia link di pagamento (o rigenera se scaduto)'
+                                    : 'Invia link di pagamento';
 
                     return (<>
                         <IconButton
@@ -663,15 +704,31 @@ export default memo(function EventListAccordions({
                         <IconButton
                             title={reimbursementsRestricted ? 'Rimborso riservato a organizzatori/Board' : 'Rimborsa'}
                             color="secondary"
-                            disabled={!canReimburseAny || reimbursementsRestricted}
+                            disabled={(!canReimburseAny && !isBoardMember) || reimbursementsRestricted}
                             onClick={e => {
                                 e.stopPropagation();
-                                if (!reimbursementsRestricted && canReimburseAny) onOpenReimburseMenu(sub);
+                                if (!reimbursementsRestricted && (canReimburseAny || isBoardMember)) onOpenReimburseMenu(sub);
                             }}
                             style={reimbursementsRestricted ? {opacity: 0.5, pointerEvents: 'none'} : {}}
                         >
                             <PriceCheckIcon/>
                         </IconButton>
+                        {showPaymentLinkAction && (
+                            <IconButton
+                                title={paymentLinkTooltip}
+                                aria-label="Invia link di pagamento"
+                                color="info"
+                                disabled={!canChangeSubscription || !isUnpaid || !recipientEmail || sendingPaymentLink}
+                                onClick={e => {
+                                    e.stopPropagation();
+                                    if (canChangeSubscription && isUnpaid && recipientEmail) {
+                                        onSendPaymentLinks([sub]);
+                                    }
+                                }}
+                            >
+                                <ForwardToInboxIcon/>
+                            </IconButton>
+                        )}
                     </>);
                 },
             } : {
@@ -718,15 +775,15 @@ export default memo(function EventListAccordions({
 
             // Add a caption and toggles for form/aspect columns
             const formAspectCaption = (
-                <Box sx={{mb: 1, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap'}}>
-                    <Box sx={{display: 'flex', alignItems: 'center', gap: 0.5}}>
+                <Box sx={{mb: 1, display: 'flex', alignItems: 'center', gap: {xs: 1, sm: 2}, flexWrap: 'wrap'}}>
+                    <Box sx={{display: 'flex', alignItems: 'center', gap: 0.5, width: {xs: '100%', sm: 'auto'}}}>
                         <TextField
                             select
                             size="small"
                             label="Ordina per"
                             value={listSort.criterion}
                             onChange={e => updateListSort(list.id, {criterion: e.target.value})}
-                            sx={{minWidth: 200}}
+                            sx={{minWidth: {xs: 0, sm: 200}, flex: 1}}
                         >
                             {sortCriteria.map(c => (
                                 <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>
@@ -792,7 +849,7 @@ export default memo(function EventListAccordions({
                 formAspectCaption
             };
         });
-    }, [data, hasDeposit, hasQuota, isBoardMember, isOrganizer, onOpenEditAnswers, onOpenReimburseMenu, onOpenReimburseDeposits, showFormColumns, showAdditionalColumns, showProfileColumns, sortByList]);
+    }, [data, hasDeposit, hasQuota, hasPayments, canChangeSubscription, isBoardMember, isOrganizer, onOpenEditAnswers, onOpenReimburseMenu, onOpenReimburseDeposits, onSendPaymentLinks, sendingPaymentLink, showFormColumns, showAdditionalColumns, showProfileColumns, sortByList]);
 
     // Build a vCard 3.0 file for an array of subscription objects
     const buildVCard = (subs) => {
@@ -947,8 +1004,8 @@ export default memo(function EventListAccordions({
                     const subscription_count = config.subscription_count;
                     const {isActive} = handleSubscriptionStatus();
                     return (
-                        <Box sx={{display: 'flex', gap: 1, p: 2, alignItems: 'center'}}>
-                            <Box sx={{display: 'flex', gap: 1, flexGrow: 1}}>
+                        <Box sx={{display: 'flex', gap: 1, p: {xs: 1, sm: 2}, alignItems: 'center', width: '100%'}}>
+                            <Box sx={{display: 'flex', gap: 1, flexGrow: 1, flexWrap: 'wrap'}}>
                                 {selectedCount === 0 && (<>
                                         <Button
                                             variant="contained"
@@ -1003,6 +1060,22 @@ export default memo(function EventListAccordions({
                                         Esporta contatti (vCard)
                                     </Button>
                                 )}
+                                {selectedCount >= 1 && data?.allow_online_payment && hasPayments && onSendPaymentLinks && (() => {
+                                    const unpaidWithEmail = selectedRows
+                                        .map(r => r.original)
+                                        .filter(s => isSubscriptionUnpaid(s) && getSubscriptionRecipientEmail(s));
+                                    return (
+                                        <Button
+                                            variant="outlined"
+                                            color="info"
+                                            startIcon={<ForwardToInboxIcon/>}
+                                            disabled={!canChangeSubscription || unpaidWithEmail.length === 0 || sendingPaymentLink}
+                                            onClick={() => onSendPaymentLinks(selectedRows.map(r => r.original))}
+                                        >
+                                            Invia Link Pagamento
+                                        </Button>
+                                    );
+                                })()}
                                 {hasDeposit && canChangeTransactions && selectedCount === 0 && isBoardMember && (
                                     <Button variant="contained"
                                             color="success"
@@ -1010,7 +1083,6 @@ export default memo(function EventListAccordions({
                                                 e.stopPropagation();
                                                 onOpenReimburseDeposits(null, config.listId);
                                             }}
-                                            sx={{ml: 1}}
                                     >
                                         Rimborsa Cauzioni
                                     </Button>
@@ -1022,7 +1094,6 @@ export default memo(function EventListAccordions({
                                                 e.stopPropagation();
                                                 onOpenPrintableLibetatorie(config.listId);
                                             }}
-                                            sx={{ml: 1}}
                                     >
                                         Stampa Liberatorie
                                     </Button>
@@ -1033,7 +1104,7 @@ export default memo(function EventListAccordions({
                 },
             }
         }));
-    }, [listConfigs, data, canChangeSubscription, canChangeTransactions, isBoardMember, isLeadOrganizer, onOpenSubscriptionModal, onEditSubscription, onMoveToList, onOpenReimburseDeposits, onOpenPrintableLibetatorie]);
+    }, [listConfigs, data, hasPayments, canChangeSubscription, canChangeTransactions, isBoardMember, isLeadOrganizer, onOpenSubscriptionModal, onEditSubscription, onMoveToList, onOpenReimburseDeposits, onOpenPrintableLibetatorie, onSendPaymentLinks, sendingPaymentLink]);
 
     if (!lists || lists.length === 0) {
         return <Typography>Nessuna lista disponibile (aggiungine una per poter iscrivere)</Typography>;
@@ -1045,7 +1116,8 @@ export default memo(function EventListAccordions({
         const listObj = data.lists?.find(l => l.id === listId);
         let listLabel = null;
         if (listObj?.is_main_list) {
-            listLabel = <Chip label="Main List" color="primary" size="small" sx={{ml: 1}}/>;
+            const mainLabel = listObj.section_label ? `Main List · ${listObj.section_label}` : "Main List";
+            listLabel = <Chip label={mainLabel} color="primary" size="small" sx={{ml: 1}}/>;
         } else if (listObj?.is_waiting_list) {
             listLabel = <Chip label="Waiting List" color="warning" size="small" sx={{ml: 1}}/>;
         }
@@ -1058,15 +1130,15 @@ export default memo(function EventListAccordions({
         return (
             <Box key={listId} sx={{mt: 2, border: '1px solid #ccc', borderRadius: 2, overflow: 'hidden'}}>
                 <Box onClick={() => toggleCollapse(listId)}
-                     sx={{display: 'flex', alignItems: 'center', cursor: 'pointer', padding: 1, backgroundColor: '#f5f5f5'}}>
-                    <BallotIcon sx={{color: 'primary.main', mr: 2}}/>
-                    <Typography variant="h6" component="div" sx={{flexGrow: 1, display: 'flex', alignItems: 'center'}}>
+                     sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, cursor: 'pointer', padding: {xs: 1, sm: 1.5}, backgroundColor: '#f5f5f5'}}>
+                    <BallotIcon sx={{color: 'primary.main', mr: {xs: 0.5, sm: 1}}}/>
+                    <Typography variant="h6" component="div" sx={{flexGrow: 1, minWidth: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5}}>
                         {listName}
                         {listLabel}
                     </Typography>
-                    <Box sx={{width: '200px', mr: 2}}>
+                    <Box sx={{width: {xs: '100%', sm: '200px'}, order: {xs: 3, sm: 0}, mr: {xs: 0, sm: 2}}}>
                         {isInfinite ? (
-                            <Box sx={{display: 'flex', justifyContent: 'flex-end'}}>
+                            <Box sx={{display: 'flex', justifyContent: {xs: 'flex-start', sm: 'flex-end'}}}>
                                 <Typography variant="body2">{subscription_count} /♾️</Typography>
                             </Box>
                         ) : (
@@ -1083,15 +1155,18 @@ export default memo(function EventListAccordions({
                             </>
                         )}
                     </Box>
-                    <IconButton onClick={(e) => {
-                        e.stopPropagation();
-                        toggleCollapse(listId);
-                    }}>
+                    <IconButton
+                        aria-label={`${expandedAccordion.includes(listId) ? 'Comprimi' : 'Espandi'} lista ${listName}`}
+                        aria-expanded={expandedAccordion.includes(listId)}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCollapse(listId);
+                        }}>
                         {expandedAccordion.includes(listId) ? <ExpandLessIcon/> : <ExpandMoreIcon/>}
                     </IconButton>
                 </Box>
                 <Collapse in={expandedAccordion.includes(listId)} timeout="auto" unmountOnExit>
-                    <Box sx={{p: 2}}>
+                    <Box sx={{p: {xs: 1, sm: 2}}}>
                         {formAspectCaption}
                         <MaterialReactTable table={list}/>
                     </Box>

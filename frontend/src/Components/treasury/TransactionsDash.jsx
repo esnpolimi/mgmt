@@ -1,5 +1,5 @@
 import {useEffect, useState, useMemo} from 'react';
-import {MRT_Table, useMaterialReactTable} from 'material-react-table';
+import {MRT_Table as MrtTable, useMaterialReactTable} from 'material-react-table';
 import {transactionDisplayNames as names} from '../../utils/displayAttributes';
 import {defaultErrorHandler, fetchCustom} from '../../api/api';
 import {MRT_Localization_IT} from 'material-react-table/locales/it';
@@ -17,11 +17,11 @@ export default function TransactionsDash({limit = 3}) {
 
     const fetchData = () => {
         setLoading(true);
-        fetchCustom("GET", `/transactions/?limit=${limit}`, {
+        void fetchCustom("GET", `/transactions/?limit=${limit}`, {
             onSuccess: (data) => setData(data.results || []),
             onError: (err) => {
                 setData([]);
-                defaultErrorHandler(err, setPopup);
+                void defaultErrorHandler(err, setPopup);
             },
             onFinally: () => setLoading(false)
         });
@@ -125,7 +125,11 @@ export default function TransactionsDash({limit = 3}) {
                     <RefreshIcon/>
                 </IconButton>
             </Box>
-            {isLoading ? <Loader/> : <MRT_Table table={table}/>}
+            {isLoading ? <Loader/> : (
+                <Box sx={{width: '100%', overflowX: 'auto'}}>
+                    <MrtTable table={table}/>
+                </Box>
+            )}
             {popup && <Popup key={popup.id} message={popup.message} state={popup.state}/>}
         </Box>
     );

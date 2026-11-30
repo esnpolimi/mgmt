@@ -23,7 +23,7 @@ import {
 import {CircularProgress} from "@mui/material";
 import {useLocation, useParams, useNavigate} from "react-router-dom";
 import logo from "../../assets/esnpolimi-logo.png";
-import {useState, useEffect} from "react";
+import {useState, useEffect, useRef} from "react";
 import {
     Euro as EuroIcon,
     CalendarToday as CalendarTodayIcon,
@@ -51,6 +51,10 @@ export default function EventForm() {
     const linkFields = formFields.filter(f => f.type === 'l');
     const formNote = eventData.form_note || "";
     const eventServices = Array.isArray(eventData.services) ? eventData.services : [];
+    // Coordination events: subscriber picks their ESN section (routes them to that section's Main List)
+    const isCoordination = !!eventData.is_coordination;
+    const eventSections = Array.isArray(eventData.sections) ? eventData.sections : [];
+    const [section, setSection] = useState("");
 
     // Redirect if missing essentials
     useEffect(() => {
@@ -162,7 +166,11 @@ export default function EventForm() {
         return formValues[field] !== undefined && formValues[field] !== null && formValues[field] !== "";
     };
 
-    const scrollToTop = () => window.scrollTo({top: 0, behavior: "smooth"});
+    const alertRef = useRef(null);
+    const scrollToTop = () => {
+        window.scrollTo({top: 0, behavior: "smooth"});
+        window.setTimeout(() => alertRef.current?.focus(), 0);
+    };
 
     // Notes
     const [formNotes, setFormNotes] = useState("");
@@ -171,6 +179,7 @@ export default function EventForm() {
     const handleSubmit = (e) => {
         e.preventDefault();
         let missing = [];
+        if (isCoordination && !section) missing.push('ESN Section');
         requiredFormFields.forEach(f => {
             if (!isFormFieldFilled(f)) missing.push(f);
         });
@@ -210,6 +219,7 @@ export default function EventForm() {
             fd.append('form_data', JSON.stringify(nonLinkData));
             fd.append('form_notes', formNotes);
             fd.append('selected_services', JSON.stringify(selectedPayload));
+            if (isCoordination) fd.append('section', section);
             
             // Add external user fields if external
             if (isExternal) {
@@ -238,6 +248,7 @@ export default function EventForm() {
                 form_notes: formNotes,
                 selected_services: selectedPayload
             };
+            if (isCoordination) bodyPayload.section = section;
             
             // Add external user fields if external
             if (isExternal) {
@@ -253,7 +264,7 @@ export default function EventForm() {
                 bodyPayload.external_whatsapp_number = combinedWhatsapp;
             }
         }
-        fetchCustom("POST", `/event/${eventData.id}/formsubmit/`, {
+        void fetchCustom("POST", `/event/${eventData.id}/formsubmit/`, {
             body: bodyPayload,
             auth: false,
             // NOTE: fetchCustom should detect FormData and avoid JSON stringify / set content-type
@@ -361,38 +372,38 @@ export default function EventForm() {
     return (
         <Container component="main" maxWidth="sm">
             <CssBaseline/>
-            <Box sx={{marginTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-                <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', marginBottom: "4px"}}/>
-                <Typography variant="h5" gutterBottom align="center">
+            <Box sx={{marginTop: {xs: 4, sm: 8}, display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
+                <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "4px"}}/>
+                <Typography variant="h5" component="h1" gutterBottom align="center">
                     Event Subscription Form
                 </Typography>
-                <Typography variant="h4" gutterBottom align="center" component="div">
+                <Typography variant="h4" gutterBottom align="center" component="h2" sx={{wordBreak: 'break-word'}}>
                     <i>{eventData.name}</i>
                 </Typography>
                 {formNote && (
-                    <Paper elevation={3} style={{ padding: '20px', marginBottom: '25px', backgroundColor: '#fffbe6', border: '1px solid #ffe58f' }}>
-                      <Typography variant="h6" style={{ color: '#ad8b00', fontWeight: 'bold' }}>
+                    <Paper elevation={3} style={{ width: '100%', padding: '20px', marginBottom: '25px', backgroundColor: '#fffbe6', border: '1px solid #ffe58f' }}>
+                      <Typography variant="h6" component="h3" style={{ color: '#7c5e00', fontWeight: 'bold' }}>
                         Notes for participants:
                       </Typography>
-                      <Typography variant="body1" style={{ marginTop: '10px', whiteSpace: 'pre-line' }}>
+                      <Typography variant="body1" style={{ marginTop: '10px', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
                         {formNote}
                       </Typography>
                     </Paper>
                 )}
-                <Alert severity="info" sx={{mb: 2}}>
+                <Alert severity="info" sx={{mb: 2, width: '100%'}}>
                     {eventData.allow_online_payment
                         ? "Reminder: Your position in Main/Waiting List will be assigned when your online payment succeeds. Earlier payment = higher priority."
                         : "Reminder: Your position in Main/Waiting List will be assigned when you pay at the office. Order of in‑office payments decides priority."}
                 </Alert>
                 {/* Alert for missing fields */}
                 {showMissingAlert && !backendError && (
-                    <Alert severity="warning" sx={{mb: 2}}>
+                    <Alert ref={alertRef} tabIndex={-1} severity="warning" sx={{mb: 2, width: '100%'}}>
                         {missingFields.length > 0 && `Please fill in all required fields: ${missingFields.join(', ')}`}
                     </Alert>
                 )}
                 {/* Alert for backend errors */}
                 {backendError && (
-                    <Alert severity="error" sx={{mb: 2}}>
+                    <Alert ref={alertRef} tabIndex={-1} severity="error" sx={{mb: 2, width: '100%'}}>
                         {backendError}
                     </Alert>
                 )}
@@ -449,7 +460,7 @@ export default function EventForm() {
                             const selected = selectedServices.find(s => (s.service_id || s.name) === key);
                             return (
                                 <Box key={key} sx={{mb: 2}}>
-                                    <Box sx={{display: 'flex', alignItems: 'center', gap: 1, mb: 0.5}}>
+                                    <Box sx={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 0.5}}>
                                         <FormControlLabel
                                             control={
                                                 <Checkbox
@@ -467,7 +478,7 @@ export default function EventForm() {
                                             value={selected?.quantity || 1}
                                             onChange={(e) => updateServiceQty(svc, e.target.value)}
                                             disabled={!selected}
-                                            slotProps={{htmlInput: {min: 1, step: 1}}}
+                                            slotProps={{htmlInput: {min: 1, step: 1, 'aria-label': `Quantity for ${svc.name}`}}}
                                         />
                                     </Box>
                                     {svc.description && (
@@ -507,8 +518,11 @@ export default function EventForm() {
                                 label="First Name"
                                 fullWidth
                                 margin="normal"
+                                autoComplete="given-name"
                                 value={externalFirstName}
                                 onChange={(e) => setExternalFirstName(e.target.value)}
+                                error={showMissingAlert && missingFields.includes('First Name')}
+                                helperText={showMissingAlert && missingFields.includes('First Name') ? 'First name is required' : ''}
                                 required
                             />
                             
@@ -516,8 +530,11 @@ export default function EventForm() {
                                 label="Last Name"
                                 fullWidth
                                 margin="normal"
+                                autoComplete="family-name"
                                 value={externalLastName}
                                 onChange={(e) => setExternalLastName(e.target.value)}
+                                error={showMissingAlert && missingFields.includes('Last Name')}
+                                helperText={showMissingAlert && missingFields.includes('Last Name') ? 'Last name is required' : ''}
                                 required
                             />
                             
@@ -540,8 +557,9 @@ export default function EventForm() {
                                     margin="normal"
                                     value={externalEsncardNumber}
                                     onChange={(e) => setExternalEsncardNumber(e.target.value)}
+                                    error={showMissingAlert && missingFields.includes('ESNcard Number')}
                                     required
-                                    helperText="e.g. ITA-POL-12345-24"
+                                    helperText={showMissingAlert && missingFields.includes('ESNcard Number') ? 'ESNcard number is required' : 'e.g. ITA-POL-12345-24'}
                                 />
                             )}
                             
@@ -555,7 +573,7 @@ export default function EventForm() {
                                         label="Prefix"
                                         value={externalWhatsappPrefix}
                                         onChange={(e) => setExternalWhatsappPrefix(e.target.value)}
-                                        sx={{width: 140}}
+                                        sx={{width: {xs: 110, sm: 140}, flexShrink: 0}}
                                         required
                                     >
                                         {countryCodes.filter((c, idx, arr) => 
@@ -568,8 +586,13 @@ export default function EventForm() {
                                     </TextField>
                                     <TextField
                                         label="Number"
+                                        type="tel"
+                                        inputMode="tel"
+                                        autoComplete="tel-national"
                                         value={externalWhatsappNumber}
                                         onChange={(e) => setExternalWhatsappNumber(e.target.value)}
+                                        error={showMissingAlert && missingFields.includes('WhatsApp Number')}
+                                        helperText={showMissingAlert && missingFields.includes('WhatsApp Number') ? 'WhatsApp number is required' : ''}
                                         fullWidth
                                         required
                                     />
@@ -578,6 +601,30 @@ export default function EventForm() {
                         </Paper>
                     )}
                     
+                    {isCoordination && (
+                        <Paper elevation={3} sx={{p: 2, mb: 3}}>
+                            <Typography variant="h6" gutterBottom>
+                                ESN Section
+                            </Typography>
+                            <FormControl fullWidth required margin="normal">
+                                <InputLabel id="esn-section-label">Your ESN section</InputLabel>
+                                <Select
+                                    labelId="esn-section-label"
+                                    label="Your ESN section"
+                                    value={section}
+                                    onChange={(e) => setSection(e.target.value)}
+                                >
+                                    {eventSections.map(s => (
+                                        <MenuItem key={s.code} value={s.code}>{s.label}</MenuItem>
+                                    ))}
+                                </Select>
+                                <FormHelperText>
+                                    After payment you are placed in your section&apos;s list, or in the Waiting List if it is full.
+                                </FormHelperText>
+                            </FormControl>
+                        </Paper>
+                    )}
+
                     {/* Only form fields section now */}
                     {formFields.length > 0 && (
                         <Paper elevation={3} sx={{p: 2, mb: 3}}>
@@ -585,11 +632,12 @@ export default function EventForm() {
                                 Event Form Data
                             </Typography>
                             {formFields.map(field => {
+                                const hasFieldError = showMissingAlert && missingFields.includes(field.name);
                                 switch (field.type) {
                                     case "l":
                                         return (
                                             <Box key={field.name} sx={{mt: 1}}>
-                                                <Typography variant="subtitle1" color="text.secondary" sx={{mb: 0.5}}>
+                                                <Typography variant="subtitle1" color={hasFieldError ? "error" : "text.secondary"} sx={{mb: 0.5}}>
                                                     {field.name}{field.required && ' *'}
                                                 </Typography>
                                                 <ReceiptFileUpload
@@ -597,7 +645,7 @@ export default function EventForm() {
                                                     onFileChange={(f) => handleLinkFileChange(field.name, f)}
                                                     label={`Upload File`}
                                                     dense={false}
-                                                    helperText="Accepted: PDF or image files"
+                                                    helperText={hasFieldError ? "File upload is required" : "Accepted: PDF or image files"}
                                                 />
                                             </Box>
                                         );
@@ -609,6 +657,8 @@ export default function EventForm() {
                                                 required={field.required}
                                                 fullWidth
                                                 margin="normal"
+                                                error={hasFieldError}
+                                                helperText={hasFieldError ? "This field is required" : ""}
                                                 value={formValues[field.name] || ""}
                                                 onChange={e => handleChange(field.name, e.target.value)}
                                             />
@@ -622,6 +672,8 @@ export default function EventForm() {
                                                 fullWidth
                                                 margin="normal"
                                                 type="number"
+                                                error={hasFieldError}
+                                                helperText={hasFieldError ? "This field is required" : ""}
                                                 value={formValues[field.name] || ""}
                                                 onChange={e => handleChange(field.name, e.target.value)}
                                                 slotProps={{htmlInput: {step: "0.01"}}}
@@ -629,9 +681,9 @@ export default function EventForm() {
                                         );
                                     case "c":
                                         return (
-                                            <FormControl key={field.name} required={field.required} margin="normal"
-                                                         fullWidth>
-                                                <FormLabel>{field.name}</FormLabel>
+                                            <FormControl key={field.name} required={field.required} error={hasFieldError} margin="normal"
+                                                         fullWidth component="fieldset">
+                                                <FormLabel component="legend">{field.name}</FormLabel>
                                                 <RadioGroup
                                                     value={formValues[field.name] || ""}
                                                     onChange={e => handleChange(field.name, e.target.value)}
@@ -645,11 +697,12 @@ export default function EventForm() {
                                                         />
                                                     ))}
                                                 </RadioGroup>
+                                                {hasFieldError && <FormHelperText>Please select an option</FormHelperText>}
                                             </FormControl>
                                         );
                                     case "s":
                                         return (
-                                            <FormControl key={field.name} required={field.required} margin="normal" fullWidth>
+                                            <FormControl key={field.name} required={field.required} error={hasFieldError} margin="normal" fullWidth>
                                                 <InputLabel>{field.name}</InputLabel>
                                                 <Select
                                                     value={formValues[field.name] || ""}
@@ -662,13 +715,14 @@ export default function EventForm() {
                                                         </MenuItem>
                                                     ))}
                                                 </Select>
+                                                {hasFieldError && <FormHelperText>Please select an option</FormHelperText>}
                                             </FormControl>
                                         );
                                     case "m":
                                         return (
-                                            <FormControl key={field.name} required={field.required} margin="normal"
-                                                         fullWidth>
-                                                <FormLabel>{field.name}</FormLabel>
+                                            <FormControl key={field.name} required={field.required} error={hasFieldError} margin="normal"
+                                                         fullWidth component="fieldset">
+                                                <FormLabel component="legend">{field.name}</FormLabel>
                                                 <FormGroup>
                                                     {field.choices?.map(choice => (
                                                         <FormControlLabel
@@ -690,9 +744,9 @@ export default function EventForm() {
                                         );
                                     case "b":
                                         return (
-                                            <FormControl key={field.name} required={field.required} margin="normal"
-                                                         fullWidth>
-                                                <FormLabel>{field.name}</FormLabel>
+                                            <FormControl key={field.name} required={field.required} error={hasFieldError} margin="normal"
+                                                         fullWidth component="fieldset">
+                                                <FormLabel component="legend">{field.name}</FormLabel>
                                                 <RadioGroup
                                                     row
                                                     value={
@@ -707,6 +761,7 @@ export default function EventForm() {
                                                     <FormControlLabel value="yes" control={<Radio/>} label="Yes"/>
                                                     <FormControlLabel value="no" control={<Radio/>} label="No"/>
                                                 </RadioGroup>
+                                                {hasFieldError && <FormHelperText>Please select Yes or No</FormHelperText>}
                                             </FormControl>
                                         );
                                     case "d":
@@ -731,7 +786,9 @@ export default function EventForm() {
                                                         textField: {
                                                             fullWidth: true,
                                                             margin: "normal",
-                                                            required: field.required
+                                                            required: field.required,
+                                                            error: hasFieldError,
+                                                            helperText: hasFieldError ? "This field is required" : ""
                                                         }
                                                     }}
                                                 />
@@ -796,7 +853,7 @@ export default function EventForm() {
                                                         label="Prefix"
                                                         value={prefix}
                                                         onChange={e => setPhoneValue(field.name, e.target.value, number)}
-                                                        sx={{width: 140}}
+                                                        sx={{width: {xs: 110, sm: 140}, flexShrink: 0}}
                                                         required={field.required}
                                                     >
                                                         {dialEntries.map(entry => (
@@ -807,8 +864,13 @@ export default function EventForm() {
                                                     </TextField>
                                                     <TextField
                                                         label="Number"
+                                                        type="tel"
+                                                        inputMode="tel"
+                                                        autoComplete="tel-national"
                                                         value={number}
                                                         onChange={e => setPhoneValue(field.name, prefix, e.target.value)}
+                                                        error={hasFieldError}
+                                                        helperText={hasFieldError ? "This field is required" : ""}
                                                         fullWidth
                                                         required={field.required}
                                                     />

@@ -13,7 +13,7 @@ export default function EmailVerification() {
 
     useEffect(() => {
         if (uid && token) {
-            fetchCustom('GET', `/api/profile/verify-email/${uid}/${token}/`, {
+            void fetchCustom('GET', `/api/profile/verify-email/${uid}/${token}/`, {
                 auth: false,
                 onSuccess: (results) => setStatusMessage({message: results.message, state: 'success'}),
                 onError: (responseOrError) => defaultErrorHandler(responseOrError, (msgObj) => setStatusMessage(msgObj)),
@@ -24,15 +24,15 @@ export default function EmailVerification() {
     }, [uid, token]);
 
     return (
-        <Container maxWidth="sm">
+        <Container component="main" maxWidth="sm">
             <Box
                 sx={{
-                    mt: 8,
+                    mt: {xs: 4, sm: 8},
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     textAlign: 'center',
-                    p: 3,
+                    p: {xs: 2, sm: 3},
                     borderRadius: 2,
                     boxShadow: 3,
                     bgcolor: 'background.paper'

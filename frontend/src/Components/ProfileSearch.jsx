@@ -24,7 +24,7 @@ export default function ProfileSearch({
         }
         setSearchLoading(true);
         const timer = setTimeout(() => {
-            fetchCustom('GET', `/profiles/search/?q=${encodeURIComponent(searchQuery)}&valid_only=${valid_only}&esner_only=${esner_only}`, {
+            void fetchCustom('GET', `/profiles/search/?q=${encodeURIComponent(searchQuery)}&valid_only=${valid_only}&esner_only=${esner_only}`, {
                 onSuccess: (data) => setProfiles(data.results || []),
                 onError: () => setProfiles([]),
                 onFinally: () => setSearchLoading(false)
@@ -40,11 +40,11 @@ export default function ProfileSearch({
 
         return (
             <li key={key} {...otherProps}>
-                <Grid container spacing={1} sx={{width: '100%'}}>
-                    <Grid size={{xs: 4}}>
-                        <Typography>{option.name} {option.surname}</Typography>
+                <Grid container spacing={1} alignItems="center" sx={{width: '100%'}}>
+                    <Grid size={{xs: 12, sm: 4}}>
+                        <Typography sx={{wordBreak: 'break-word'}}>{option.name} {option.surname}</Typography>
                     </Grid>
-                    <Grid size={{xs: 4}}>
+                    <Grid size={{xs: 7, sm: 4}}>
                         <Typography
                             component="span"
                             sx={{color: hasEsncard ? (esnCardExpired ? 'error.main' : 'text.primary') : 'error.main'}}>
@@ -53,7 +53,7 @@ export default function ProfileSearch({
                                 : 'No ESNcard'}
                         </Typography>
                     </Grid>
-                    <Grid size={{xs: 4}}>
+                    <Grid size={{xs: 5, sm: 4}}>
                         <Typography
                             component="span"
                             sx={{

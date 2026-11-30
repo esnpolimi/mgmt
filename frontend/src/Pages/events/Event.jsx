@@ -1,7 +1,22 @@
 import React, {useEffect, useState} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 import Sidebar from "../../Components/Sidebar";
-import {Box, Button, Card, CardContent, Chip, Divider, IconButton, Typography, Grid} from "@mui/material";
+import {
+    Box,
+    Button,
+    Card,
+    CardContent,
+    Chip,
+    CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    Divider,
+    IconButton,
+    Typography,
+    Grid
+} from "@mui/material";
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import DescriptionIcon from '@mui/icons-material/Description';
@@ -62,13 +77,19 @@ export default function Event() {
     const [singleSubToReimburse, setSingleSubToReimburse] = useState(null);
     const [editAnswersModalOpen, setEditAnswersModalOpen] = useState(false);
     const [editAnswersSubscription, setEditAnswersSubscription] = useState(null);
+    const [paymentLinkDialog, setPaymentLinkDialog] = useState({
+        open: false,
+        subscriptions: [],
+        sending: false,
+    });
     const hasDeposit = data?.deposit > 0;
     const hasQuota = data?.cost > 0;
 
     useEffect(() => {
         setLoading(true);
+        setData(null);
         const eventId = id || eventFromState?.id;
-        fetchCustom("GET", `/event/${eventId}/`, {
+        void fetchCustom("GET", `/event/${eventId}/`, {
             onSuccess: (data) => setData(data),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
             onFinally: () => setLoading(false)
@@ -77,12 +98,12 @@ export default function Event() {
 
     const refreshEventData = () => {
         setLoading(true);
-        fetchCustom("GET", `/event/${data.id}/`, {
+        void fetchCustom("GET", `/event/${data.id}/`, {
             onSuccess: (data) => {
                 setData(data);
             },
             onError: (responseOrError) => {
-                defaultErrorHandler(responseOrError, setPopup).then();
+                void defaultErrorHandler();
                 navigate('/events/');
             },
             onFinally: () => setLoading(false)
@@ -143,6 +164,7 @@ export default function Event() {
                     color={color}
                     variant="outlined"
                     size="medium"
+                    sx={{maxWidth: '100%', height: 'auto', '& .MuiChip-label': {whiteSpace: 'normal', py: 0.5}}}
                 />
             ),
             isActive
@@ -238,6 +260,123 @@ export default function Event() {
         const url = window.location.origin + `/event/${data.id}/formlogin/`;
         navigator.clipboard.writeText(url).then(() => {
             setPopup({message: "Link del form copiato!", state: "success", id: Date.now()});
+        }).catch(() => {
+            setPopup({message: "Impossibile copiare il link del form.", state: "error", id: Date.now()});
+        });
+    };
+
+    const isUnpaidSubscription = (sub) => {
+        if (!sub || sub.sumup_transaction_id) return false;
+        return (
+            sub.status_quota === 'pending' ||
+            sub.status_cauzione === 'pending' ||
+            (Number(sub.services_total || 0) > 0 && sub.status_services === 'pending')
+        );
+    };
+
+    const getRecipientEmail = (sub) => (
+        sub?.profile?.email || sub?.additional_data?.form_email || sub?.additional_data?.external_email || ''
+    );
+
+    const handleOpenSendPaymentLinks = (subs) => {
+        const list = Array.isArray(subs) ? subs : [subs];
+        setPaymentLinkDialog({
+            open: true,
+            subscriptions: list,
+            sending: false,
+        });
+    };
+
+    const handleClosePaymentLinkDialog = () => {
+        if (paymentLinkDialog.sending) return;
+        setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+    };
+
+    const handleConfirmSendPaymentLinks = async () => {
+        const allSelected = paymentLinkDialog.subscriptions || [];
+        const eligible = allSelected.filter(s => isUnpaidSubscription(s) && getRecipientEmail(s));
+        if (eligible.length === 0) {
+            setPopup({
+                message: "Nessuna iscrizione idonea selezionata (tutte già pagate o senza email).",
+                state: "warning",
+                id: Date.now()
+            });
+            handleClosePaymentLinkDialog();
+            return;
+        }
+
+        setPaymentLinkDialog(prev => ({...prev, sending: true}));
+
+        if (eligible.length === 1) {
+            const target = eligible[0];
+            await fetchCustom("POST", `/subscription/${target.id}/send_payment_link/`, {
+                body: {},
+                onSuccess: (resp) => {
+                    setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+                    const email = resp?.recipient || getRecipientEmail(target);
+                    setPopup({
+                        message: `${resp?.message || "Link di pagamento inviato."} (${email})`,
+                        state: "success",
+                        id: Date.now()
+                    });
+                    if (resp?.new_checkout_created) {
+                        refreshEventData();
+                    }
+                },
+                onError: async (err) => {
+                    setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+                    if (err?.json) {
+                        try {
+                            const json = await err.json();
+                            if (json?.already_paid) {
+                                refreshEventData();
+                            }
+                            setPopup({
+                                message: json?.error || json?.message || "Errore durante l'invio del link di pagamento.",
+                                state: json?.already_paid ? "warning" : "error",
+                                id: Date.now()
+                            });
+                            return;
+                        } catch {
+                            // fall through to defaultErrorHandler
+                        }
+                    }
+                    void defaultErrorHandler(err, setPopup);
+                }
+            });
+            return;
+        }
+
+        await fetchCustom("POST", `/send-payment-links/`, {
+            body: {
+                subscriptionIds: eligible.map(s => s.id),
+            },
+            onSuccess: (resp) => {
+                setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+                const sentCount = resp?.sent_count || 0;
+                const newCount = resp?.new_checkout_count || 0;
+                const skippedCount = (resp?.skipped_count || 0) + (allSelected.length - eligible.length);
+                const failedCount = resp?.failed_count || 0;
+
+                const parts = [`Inviati ${sentCount} link di pagamento`];
+                if (newCount > 0) parts[0] += ` (${newCount} nuovi checkout generati)`;
+                if (skippedCount > 0) parts.push(`${skippedCount} saltate (già pagate o senza email)`);
+                if (failedCount > 0) parts.push(`${failedCount} non riuscite`);
+
+                let state = "success";
+                if (failedCount > 0 && sentCount === 0) state = "error";
+                else if (failedCount > 0 || skippedCount > 0) state = "warning";
+                setPopup({message: parts.join(' · '), state, id: Date.now()});
+
+                const reconciledRemote = (resp?.skipped || []).some(item => item.reconciled_remote);
+                if (newCount > 0 || reconciledRemote) {
+                    refreshEventData();
+                }
+            },
+            onError: (err) => {
+                setPaymentLinkDialog({open: false, subscriptions: [], sending: false});
+                void defaultErrorHandler(err, setPopup);
+            }
         });
     };
 
@@ -296,6 +435,7 @@ export default function Event() {
                     onRefresh={refreshEventData}
                     event={data}
                     subscription={singleSubToReimburse}
+                    isBoardMember={isBoardMember}
                 />
             )}
             {printableLiberatorieModalOpen && (
@@ -314,25 +454,35 @@ export default function Event() {
                     subscription={editAnswersSubscription}
                 />
             )}
-            <Box sx={{mx: '5%'}}>
-                {isLoading ? <Loader/> : (<>
-                        <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
-                            <IconButton onClick={() => {
-                                navigate('/events/');
-                            }} sx={{mr: 2}}><ArrowBackIcon/></IconButton>
-                            <FestivalIcon sx={{mr: 2}}/>
-                            <Typography variant="h4">Evento - {data.name}</Typography>
-                            <Box sx={{flexGrow: 1}}/>
+            <Box component="main" sx={{mx: {xs: 2, sm: '5%'}, mb: 4}}>
+                {isLoading && <Loader/>}
+                {!isLoading && !data && (
+                    <Box>
+                        <Typography color="error">Impossibile caricare l'evento.</Typography>
+                        <Button onClick={() => navigate('/events/')}>Torna alla lista eventi</Button>
+                    </Box>
+                )}
+                {!isLoading && data && (<>
+                        <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}, gap: 1}}>
+                            <IconButton
+                                aria-label="Torna alla lista eventi"
+                                onClick={() => {
+                                    navigate('/events/');
+                                }}
+                                sx={{mr: {xs: 0, sm: 1}}}><ArrowBackIcon/></IconButton>
+                            <FestivalIcon aria-hidden="true" sx={{mr: {xs: 0.5, sm: 1}, flexShrink: 0}}/>
+                            <Typography variant="h4" component="h1" sx={{wordBreak: 'break-word', flex: 1, minWidth: 0}}>Evento - {data.name}</Typography>
                             <IconButton onClick={refreshEventData}
+                                        aria-label="Aggiorna evento"
                                         title="Aggiorna"
                                         disabled={isLoading}>
                                 <RefreshIcon/>
                             </IconButton>
                         </Box>
-                        <Card elevation={3} sx={{mt: 5, mb: 4, borderRadius: 2, overflow: 'hidden'}}>
+                        <Card elevation={3} sx={{mt: {xs: 2, sm: 5}, mb: 4, borderRadius: 2, overflow: 'hidden'}}>
                             <CardContent>
                                 <Grid container spacing={3}>
-                                    <Grid size={{xs: 12, md: 3}}>
+                                    <Grid size={{xs: 12, sm: 6, md: 3}}>
                                         <Box sx={{display: 'flex', alignItems: 'center'}}>
                                             <CalendarTodayIcon sx={{color: 'primary.main', mr: 1}}/>
                                             <Typography variant="h6" component="div">Data</Typography>
@@ -341,7 +491,7 @@ export default function Event() {
                                             {data.date ? dayjs(data.date).format('DD/MM/YYYY') : 'Data non specificata'}
                                         </Typography>
                                     </Grid>
-                                    <Grid size={{xs: 12, md: 3}}>
+                                    <Grid size={{xs: 12, sm: 6, md: 3}}>
                                         <Box sx={{display: 'flex', alignItems: 'center'}}>
                                             <EuroIcon sx={{color: 'primary.main', mr: 1}}/>
                                             <Typography variant="h6" component="div">Costo</Typography>
@@ -350,7 +500,7 @@ export default function Event() {
                                             {hasQuota ? `€ ${data.cost}` : 'Evento gratuito'}
                                         </Typography>
                                     </Grid>
-                                    <Grid size={{xs: 12, md: 3}}>
+                                    <Grid size={{xs: 12, sm: 6, md: 3}}>
                                         <Box sx={{display: 'flex', alignItems: 'center'}}>
                                             <AddCardIcon sx={{color: 'primary.main', mr: 1}}/>
                                             <Typography variant="h6" component="div">Cauzione</Typography>
@@ -359,7 +509,7 @@ export default function Event() {
                                             {hasDeposit ? `€ ${data.deposit}` : 'Nessuna cauzione'}
                                         </Typography>
                                     </Grid>
-                                    <Grid size={{xs: 12, md: 3}}>
+                                    <Grid size={{xs: 12, sm: 6, md: 3}}>
                                         <Box sx={{display: 'flex', alignItems: 'center'}}>
                                             <AdjustIcon sx={{color: 'primary.main', mr: 1}}/>
                                             <Typography variant="h6" component="div">Periodo Iscrizioni</Typography>
@@ -368,8 +518,8 @@ export default function Event() {
                                             {handleSubscriptionStatus().chip}
                                         </Box>
                                     </Grid>
-                                    <Grid size={{xs: 12, md: 3}}>
-                                        <Box sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap'}}>
+                                    <Grid size={{xs: 12}}>
+                                        <Box sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1}}>
                                             <Chip
                                                 label={data.is_a_bando ? "Evento a Bando" : "Evento non a Bando"}
                                                 color={data.is_a_bando ? "success" : "error"}
@@ -519,6 +669,8 @@ export default function Event() {
                                                 onOpenReimburseMenu={handleOpenReimburseMenu}
                                                 onOpenPrintableLibetatorie={handleOpenPrintableLibetatorie}
                                                 onOpenEditAnswers={handleOpenEditAnswers}
+                                                onSendPaymentLinks={handleOpenSendPaymentLinks}
+                                                sendingPaymentLink={paymentLinkDialog.sending}
                                                 canChangeSubscription={canManageSubscriptions}
                                                 canChangeTransactions={canChangeTransactions}
                                                 isBoardMember={isBoardMember}
@@ -533,6 +685,63 @@ export default function Event() {
                     </>
                 )}
                 {popup && <Popup key={popup.id} message={popup.message} state={popup.state}/>}
+                <Dialog
+                    open={paymentLinkDialog.open}
+                    onClose={handleClosePaymentLinkDialog}
+                    maxWidth="sm"
+                    fullWidth
+                >
+                    <DialogTitle>Invia Link di Pagamento</DialogTitle>
+                    <DialogContent>
+                        {(() => {
+                            const selected = paymentLinkDialog.subscriptions || [];
+                            const eligible = selected.filter(s => isUnpaidSubscription(s) && getRecipientEmail(s));
+                            const skippedPaid = selected.filter(s => !isUnpaidSubscription(s)).length;
+                            const skippedNoEmail = selected.filter(s => isUnpaidSubscription(s) && !getRecipientEmail(s)).length;
+                            return (
+                                <Box sx={{display: 'flex', flexDirection: 'column', gap: 1.5, pt: 0.5}}>
+                                    {eligible.length === 1 ? (
+                                        <Typography variant="body1">
+                                            Invierai il link di pagamento online a{' '}
+                                            <b>{eligible[0].profile_name || eligible[0].external_name || `Iscrizione #${eligible[0].id}`}</b>{' '}
+                                            ({getRecipientEmail(eligible[0])}).
+                                        </Typography>
+                                    ) : (
+                                        <Typography variant="body1">
+                                            Invierai il link di pagamento online a <b>{eligible.length}</b> iscritti non ancora pagati.
+                                        </Typography>
+                                    )}
+                                    {(skippedPaid > 0 || skippedNoEmail > 0) && (
+                                        <Typography variant="body2" color="text.secondary">
+                                            Saranno escluse:{' '}
+                                            {[
+                                                skippedPaid > 0 ? `${skippedPaid} già pagate` : null,
+                                                skippedNoEmail > 0 ? `${skippedNoEmail} senza email` : null,
+                                            ].filter(Boolean).join(', ')}.
+                                        </Typography>
+                                    )}
+                                    <Typography variant="body2" color="text.secondary">
+                                        Se il link precedente è scaduto o fallito su SumUp, ne verrà generato automaticamente uno nuovo.
+                                    </Typography>
+                                </Box>
+                            );
+                        })()}
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={handleClosePaymentLinkDialog} color="secondary" disabled={paymentLinkDialog.sending}>
+                            Annulla
+                        </Button>
+                        <Button
+                            onClick={handleConfirmSendPaymentLinks}
+                            color="primary"
+                            variant="contained"
+                            disabled={paymentLinkDialog.sending}
+                            startIcon={paymentLinkDialog.sending ? <CircularProgress size={16} color="inherit"/> : null}
+                        >
+                            {paymentLinkDialog.sending ? 'Invio...' : 'Invia'}
+                        </Button>
+                    </DialogActions>
+                </Dialog>
             </Box>
         </Box>
     );

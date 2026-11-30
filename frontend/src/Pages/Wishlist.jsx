@@ -17,7 +17,7 @@ export default function Wishlist() {
         event.preventDefault();
         setError('');
         setIsLoading(true);
-        fetchCustom('GET', `/content/wishlist-lookup/?email=${encodeURIComponent(email)}`, {
+        void fetchCustom('GET', `/content/wishlist-lookup/?email=${encodeURIComponent(email)}`, {
             auth: false,
             onSuccess: (data) => {
                 setProfileVerified(data.verified);
@@ -32,7 +32,7 @@ export default function Wishlist() {
         if (submittingRef.current) return;
         submittingRef.current = true;
         setIsSubmitting(true);
-        fetchCustom('POST', '/content/wishlist/', {
+        void fetchCustom('POST', '/content/wishlist/', {
             auth: false,
             body: {email, ...form},
             onSuccess: () => setSubmitted(true),
@@ -44,10 +44,10 @@ export default function Wishlist() {
         });
     };
 
-    if (submitted) return <Box sx={{maxWidth: 700, mx: 'auto', mt: 8, px: 3}}>
+    if (submitted) return <Box component="main" sx={{maxWidth: 700, mx: 'auto', mt: {xs: 4, sm: 8}, px: {xs: 2, sm: 3}}}>
         <Paper elevation={3} sx={{p: {xs: 3, sm: 6}, textAlign: 'center', borderRadius: 3}}>
-            <Typography variant="h3" color="primary" gutterBottom>Thank you!</Typography>
-            <Typography variant="h6" sx={{mb: 2}}>Your idea has been sent to the association&apos;s coordinators.</Typography>
+            <Typography variant="h3" component="h1" color="primary" gutterBottom>Thank you!</Typography>
+            <Typography variant="h6" component="h2" sx={{mb: 2}}>Your idea has been sent to the association&apos;s coordinators.</Typography>
             <Typography color="text.secondary" sx={{mb: 3}}>
                 We are reviewing it and will do our best to turn it into reality.
             </Typography>
@@ -58,25 +58,25 @@ export default function Wishlist() {
         </Paper>
     </Box>;
 
-    return <Box component="main" sx={{maxWidth: 700, mx: 'auto', mt: 5, mb: 6, px: 3}}>
-        <img src={logo} alt="ESN Polimi" style={{height: '15vh', display: 'block', margin: '0 auto 20px'}} />
-        <Typography variant="h4" align="center" gutterBottom>ESN Wishlist</Typography>
+    return <Box component="main" sx={{maxWidth: 700, mx: 'auto', mt: {xs: 3, sm: 5}, mb: 6, px: {xs: 2, sm: 3}}}>
+        <img src={logo} alt="ESN Polimi" style={{height: '15vh', maxWidth: '100%', objectFit: 'contain', display: 'block', margin: '0 auto 20px'}} />
+        <Typography variant="h4" component="h1" align="center" gutterBottom>ESN Wishlist</Typography>
         <Typography align="center" sx={{mb: 3}}>Share your idea for a trip or a new activity.</Typography>
         {profileVerified === null && <Box component="form" onSubmit={lookup} sx={{display: 'grid', gap: 2}}>
-            <TextField fullWidth required type="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <TextField fullWidth required type="email" autoComplete="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
             <Button type="submit" variant="contained" disabled={isLoading}>{isLoading ? 'Checking...' : 'Continue'}</Button>
-            {error && <Typography color="error">{error}</Typography>}
+            {error && <Typography color="error" role="alert">{error}</Typography>}
         </Box>}
         {profileVerified !== null && <Box component="form" onSubmit={submit} sx={{display: 'grid', gap: 2, mt: 3}}>
             {!profileVerified && <>
-                <TextField required label="First name" value={form.first_name} onChange={(e) => setForm({...form, first_name: e.target.value})} />
-                <TextField required label="Last name" value={form.last_name} onChange={(e) => setForm({...form, last_name: e.target.value})} />
-                <TextField label="Phone" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value})} />
-                <TextField label="Country" value={form.country} onChange={(e) => setForm({...form, country: e.target.value})} />
+                <TextField required autoComplete="given-name" label="First name" value={form.first_name} onChange={(e) => setForm({...form, first_name: e.target.value})} />
+                <TextField required autoComplete="family-name" label="Last name" value={form.last_name} onChange={(e) => setForm({...form, last_name: e.target.value})} />
+                <TextField type="tel" autoComplete="tel" label="Phone" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value})} />
+                <TextField autoComplete="country-name" label="Country" value={form.country} onChange={(e) => setForm({...form, country: e.target.value})} />
             </>}
-            {profileVerified && <Typography color="text.secondary">Your email was found in the system.</Typography>}
+            {profileVerified && <Typography color="text.secondary" aria-live="polite">Your email was found in the system.</Typography>}
             <TextField required multiline minRows={5} label="Your idea" value={form.message} onChange={(e) => setForm({...form, message: e.target.value})} />
-            {error && <Typography color="error">{error}</Typography>}
+            {error && <Typography color="error" role="alert">{error}</Typography>}
             <Button type="submit" variant="contained" disabled={isSubmitting}>{isSubmitting ? 'Submitting...' : 'Submit idea'}</Button>
         </Box>}
     </Box>;

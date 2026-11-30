@@ -225,7 +225,7 @@ export default function EditAnswersModal({open, onClose, event, subscription}) {
 
         console.log('Sending data:', {form_data, additional_data}); // Debug log
 
-        fetchCustom("PATCH", `/subscription/${subscription.id}/edit_formfields/`, {
+        void fetchCustom("PATCH", `/subscription/${subscription.id}/edit_formfields/`, {
             body: {
                 form_data,
                 additional_data
@@ -237,7 +237,7 @@ export default function EditAnswersModal({open, onClose, event, subscription}) {
             onError: (err) => {
                 setSaving(false);
                 console.error('Save error:', err); // Debug log
-                defaultErrorHandler(err, setPopup);
+                void defaultErrorHandler(err, setPopup);
             }
         });
     };
@@ -255,8 +255,9 @@ export default function EditAnswersModal({open, onClose, event, subscription}) {
             <Box
                 sx={{
                     ...style,
+                    width: {xs: '95%', sm: '90%', md: '85%'},
                     maxWidth: 1200,
-                    minWidth: {xs: '0', md: 1000},
+                    minWidth: 0,
                     maxHeight: '90vh',
                     overflowY: 'auto',
                     p: {xs: 2, sm: 3}
