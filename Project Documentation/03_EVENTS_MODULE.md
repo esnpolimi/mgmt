@@ -267,7 +267,7 @@ Not delivered: subscriptions without a recipient email (`_subscription_recipient
 
 Frontend pieces:
 
-- `frontend/src/Pages/events/EventWhatsApp.jsx` (route `/event/:id/whatsapp`): calls the resolve endpoint and redirects with `window.location.replace`
+- `frontend/src/Pages/events/EventWhatsApp.jsx` (route `/event/:id/whatsapp`): calls the resolve endpoint and redirects with `window.location.replace`; the target is rebuilt as the constant `https://chat.whatsapp.com/` prefix plus the validated invite path (`[A-Za-z0-9_-]` segments, query/fragment dropped), so any other link shows the "not available" message instead of redirecting
 - `frontend/src/Components/events/WhatsAppGroupCard.jsx`: button + QR code (desktop only) built with `qrcode.react`
 - `EventForm` -> `EventFormResult` -> `EventPayment` pass `accessToken` through router state; `EventPayment` also reads `t` from the query string and, after the SumUp widget reports paid, re-calls `process_payment` with `t` to get list placement and the link
 
