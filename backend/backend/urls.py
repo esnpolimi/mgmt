@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Erasmus Student Network - Politecnico di Milano
+
 from django.contrib import admin
 from django.urls import path, include
 from users import views

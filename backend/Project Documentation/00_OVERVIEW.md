@@ -38,6 +38,41 @@ The same rules are available as the local
 skill-capable agents can load the shared workflow from the repository.
 Changes to these files apply to future sessions after the repository is pulled.
 
+#### Graphify local code graph
+
+[Graphify](https://github.com/Graphify-Labs/graphify) is an optional local
+code-navigation tool. It adds no dependency to Django, React, Docker, or
+production deployment.
+
+Install the CLI in its isolated `uv` environment and register it with VS Code
+Copilot Chat:
+
+```powershell
+uv tool install graphifyy
+graphify vscode install
+```
+
+From the repository root, build or refresh the graph using code-only extraction:
+
+```powershell
+graphify extract . --code-only
+```
+
+Query it with `graphify query "<question>"`, `graphify path "<A>" "<B>"`, or
+`graphify explain "<concept>"`. Code-only extraction parses source locally and
+does not send documentation to a model. Do not use the full `/graphify` pipeline
+unless documentation and other non-code files are intentionally in scope.
+
+Share `graphify-out/graph.json`, `graphify-out/GRAPH_REPORT.md`, and
+`graphify-out/graph.html` in Git so the team can query and browse the same graph.
+After structural code changes, rebuild with `graphify extract . --code-only` and
+`graphify cluster-only . --no-label`, then include updated outputs in the PR.
+Only the regenerable cache, manifest, and machine-specific Graphify metadata are ignored.
+`graphify-out/**` is generated, so it is excluded from SonarCloud in both
+`.sonarcloud.properties` (automatic analysis) and `sonar-project.properties`.
+The root [`.graphifyignore`](../../.graphifyignore) excludes local deployment
+configuration, credentials, and logs from scans; review it before adding paths.
+
 The GitHub Actions backend test workflow runs on every pull request targeting
 the project's integration branches (`development`, `staging`, or `main`),
 independently of the source branch. It also runs on every push to `development`.
@@ -59,6 +94,7 @@ The system covers ESN Polimi core processes:
 - public wishlist collection with Board-only review and status tracking
 - wishlist form sharing link and English public form interface
 - per-event WhatsApp group link sharing with eligible subscribers (events module)
+- coordination events (Evento di coordinamento): one Main List per ESN Milano Unità section, section chosen on the public form (events module)
 - maintenance state management
 
 Security maintenance:
@@ -70,9 +106,17 @@ Security maintenance:
 - treasury reads and exports are restricted to Board users
 - spreadsheet exports neutralize formula-like cell values
 - frontend dependency installation disables npm lifecycle scripts
+- the backend container and test workflow install hash-verified Python packages
+  from `requirements.lock.txt`. Only `docopt` and `mysqlclient` may build from
+  source because Linux wheels are unavailable. After editing `requirements.txt`,
+  regenerate the lock from `backend/` with
+  `uv pip compile --universal --generate-hashes --no-annotate --python-version 3.11 requirements.txt -o requirements.lock.txt`.
+  The source packages use the hash-pinned `setuptools` wheel in
+  `requirements-build.lock.txt`, not a separately resolved build environment.
 - frontend containers grant the unprivileged `node` user ownership of `/app` before installing dependencies
 - frontend container builds copy only the application files required at runtime
-- generated frontend bundles are excluded from SonarQube source analysis
+- generated frontend bundles and Graphify outputs are excluded from SonarQube
+  source analysis; the shared Graphify artifacts remain tracked in Git
 - backend containers run as a non-root `app` user
 - external Bootstrap stylesheets use Subresource Integrity
 - the maintenance SSE endpoint accepts only `GET` requests
@@ -246,6 +290,7 @@ safe address. Production uses the normal SMTP backend and ignores this variable.
 6. ESNcard revocation must preserve the original emission transaction and register a dedicated refund transaction.
 7. Subscription payment transactions are updated in place, never deleted and recreated, so `paid_at` keeps the original payment time.
 8. An event WhatsApp group link is only revealed through the signed per-subscription token to eligible subscribers (see 03_EVENTS_MODULE.md 5.7).
+9. Coordination events (`Event.is_coordination`, immutable after creation) have one Main List per `EventList.section`; capacity checks and auto-move route by `Subscription.section` through `_get_main_waiting_lists(..., section=...)`, never "the first Main List" (see 03_EVENTS_MODULE.md 5.9).
 
 ## 10. AI/Automation Notes
 
@@ -264,6 +309,8 @@ safe address. Production uses the normal SMTP backend and ignores this variable.
 - 05_CONTENT_MODULE.md
 - 06_INTEGRATION_E2E.md
 - 07_MAINTENANCE_MODULE.md
+- 08_LOG_ARCHIVE.md
+- 09_DATABASE_ANONYMIZATION.md
 - TEST_COVERAGE_REPORT.md
 
 ## 12. Canonical Code Pointers
@@ -360,8 +407,26 @@ If `CPANEL_PYTHON_APP_ROOT` is not configured, the workflow defaults to:
 - Applied step-1 complexity refactor on events flows: extraction helpers in backend form-fields patch endpoint and frontend list accordion copy/render logic.
 - Applied step-2 complexity refactor: `event_form_submit` decomposed into 5 focused helpers (submitter resolution, duplicate check, link uploads, capacity assignment, SumUp checkout), full backend test suite (373 tests) verified green.
 - Applied step-3 complexity refactor: `subscription_detail` decomposed into focused helpers for reimbursement checks, PATCH payload normalization, auto-move response mapping, and DELETE transaction cleanup; events tests and full backend suite remain green.
+
+## 17. Frontend Responsive Layout Maintenance (2026-11-25)
+
+- Enabled MUI `responsiveFontSizes` in `frontend/src/index.jsx` and added global overflow/wrapping guards in `frontend/src/index.css` (`overflow-x: hidden` on `body`, `overflow-wrap: anywhere` on `.ql-editor`).
+- Made shared modal containers (`frontend/src/utils/sharedStyles.jsx`), toast notifications (`Popup.jsx`), `Sidebar.jsx`, `CrudTable.jsx`, `ProfileSearch.jsx`, and `ReceiptFileUpload.jsx` responsive across mobile/tablet/desktop viewports.
+- Added responsive grid/flex wrapping, horizontal table scroll containers (`MRT_Table` / `TableContainer`), `fullWidth` `DatePicker`s, and mobile-safe breakpoints across Home, Login/Auth, Forms (`ErasmusForm`, `ESNerForm`, `WhatsAppForm`, `Wishlist`, `EventForm`, `EventFormLogin`), Content (`ContentManager`, `WishlistSubmissions`), Profiles (`ErasmusProfiles`, `ESNersProfiles`, `ProfilesList`, `Profile`), Events (`EventsList`, `Event`, `EventListAccordions`, `EventModal`, `EditAnswersModal`, `SubscriptionModal`, `Reimburse*`, `PrintableLiberatorieModal`, `SharedListsSelector`), and Treasury (`TreasuryDashboard`, `AccountsList`, `TransactionsList`, `ReimbursementRequestsList`, `*Dash`, `TransactionAdd`, `TransactionModal`, `RecentAccountTransactionsModal`, `ReimburseRequestModal`).
+
+## 18. Frontend Accessibility Compliance (WCAG 2.1/2.2 AA, 2026-11-25)
+
+- Adopted native code-level WCAG 2.1/2.2 AA remediation (aligned with EN 301 549) instead of third-party overlay widgets, prioritizing Erasmus-facing public flows (`/erasmus_form`, `/whatsapp`, `/wishlist`, `/verify-email/*`, `/event/:id/form*`, `/event/:id/pay`, `/event/:id/whatsapp`).
+- `frontend/src/App.jsx` & `frontend/src/index.css`: added per-route `document.title`, dynamic `document.documentElement.lang` (`en` for public Erasmus routes, `it` for Italian internal routes), polite route-change live announcements, skip-to-main-content link (`#main-content`), `:focus-visible` outlines, and `@media (prefers-reduced-motion: reduce)` handling.
+- Shared components: added `role="status"` / `aria-live="polite"` in `Loader.jsx` and `StatusBanner.jsx` (including loading state), WCAG AA color contrast in `Popup.jsx` and `WhatsAppGroupCard.jsx` / `EventWhatsApp.jsx` (`#0e7a3d`), keyboard `Enter`/`Space` activation for hidden file inputs in `ReceiptFileUpload.jsx`, and `<nav>` / `aria-expanded` / `aria-label` semantics in `Sidebar.jsx` and `LogoutButton.jsx`.
+- Forms and pages: added `<main>` landmarks, `<h1>`/`<h2>` heading hierarchy, `autoComplete` attributes, `type="tel"` phone inputs, explicit `<FormControl error>` + `<FormHelperText>` on `<Select>`s and required declarations, mismatched `labelId` fixes (`document-type-label`), focus-on-error summary banners (`ErasmusForm`, `ESNerForm`, `WhatsAppForm`, `EventForm`), and `aria-label` on icon-only controls.
 # Operational jobs
 
 Monthly log archiving is provided by the `archive_logs_to_drive` Django
 management command. See [08_LOG_ARCHIVE.md](./08_LOG_ARCHIVE.md) for the Drive
 folder structure and production crontab configuration.
+
+Local database anonymization after importing a production dump is provided by
+the `anonymize_db` Django management command. See
+[09_DATABASE_ANONYMIZATION.md](./09_DATABASE_ANONYMIZATION.md) for usage,
+safety guards, and anonymized fields.

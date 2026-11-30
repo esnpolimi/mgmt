@@ -1,4 +1,6 @@
 #!/usr/bin/env python
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Erasmus Student Network - Politecnico di Milano
 """Django's command-line utility for administrative tasks."""
 import os
 import sys

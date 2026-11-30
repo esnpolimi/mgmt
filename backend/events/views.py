@@ -2,6 +2,7 @@ import concurrent.futures
 import logging
 import threading
 import time
+import uuid
 from datetime import timedelta, datetime
 from decimal import Decimal
 from io import BytesIO
@@ -26,7 +27,11 @@ from reportlab.lib.units import cm
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image, PageBreak
 from rest_framework.decorators import api_view, permission_classes
 
+from backend.project_identity import build_pdf_metadata
+
 PERM_VIEW_EVENT = 'events.view_event'
+PERM_CHANGE_EVENT = 'events.change_event'
+PERM_CHANGE_SUBSCRIPTION = 'events.change_subscription'
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -37,9 +42,10 @@ from utils.google_drive import get_drive_service, find_or_create_folder
 import json
 from xml.sax.saxutils import escape as xml_escape
 
-from events.models import Event, Subscription, EventOrganizer
+from events.models import Event, Subscription, EventOrganizer, Section
 from events.models import EventList, validate_field_data
 from events.serializers import (
+    event_sections,
     EventsListSerializer, EventCreationSerializer,
     SubscriptionCreateSerializer, SubscriptionUpdateSerializer,
     EventWithSubscriptionsSerializer, SubscriptionSerializer, PrintableLiberatoriaSerializer,
@@ -47,13 +53,16 @@ from events.serializers import (
 )
 from profiles.models import Profile
 from utils.permissions import profile_email_verified
-from treasury.models import Transaction, Account
+from treasury.models import Transaction, Account, SumUpRefund
 
 logger = logging.getLogger(__name__)
 
 PAYMENT_SOLD_OUT_MESSAGE = (
     "All spots are currently sold out unfortunately, so we cannot accept your subscription at the moment. "
     "Thank you for filling out the form. Please wait for any notifications from the ESN team."
+)
+PAYMENT_ESNCARD_REQUIRED_MESSAGE = (
+    "A valid ESNcard is required for online payment. Please renew your ESNcard before paying."
 )
 
 WHATSAPP_TOKEN_SALT = 'events.subscription.whatsapp'
@@ -254,24 +263,38 @@ def _list_has_space(target_list):
     return target_list.subscription_count < target_list.capacity
 
 
-def _get_main_waiting_lists(event, lock=False):
+def _get_main_waiting_lists(event, lock=False, section=None):
+    """
+    Returns (main_list, waiting_list) for routing.
+    Coordination events: main_list is the Main List of `section` (None when section is missing/unknown).
+    """
     lists_qs = event.lists.all()
     if lock:
         # Evaluate to acquire row-level locks on all involved lists
         all_lists = list(lists_qs.select_for_update().order_by('id'))
-        main_list = next((lst for lst in all_lists if lst.is_main_list), None)
-        waiting_list = next((lst for lst in all_lists if lst.is_waiting_list), None)
-        return main_list, waiting_list
+    else:
+        all_lists = list(lists_qs.order_by('display_order', 'id'))
 
-    main_list = lists_qs.filter(is_main_list=True).first()
-    waiting_list = lists_qs.filter(is_waiting_list=True).first()
+    if event.is_coordination:
+        main_list = next((lst for lst in all_lists if lst.is_main_list and section and lst.section == section), None)
+    else:
+        main_list = next((lst for lst in all_lists if lst.is_main_list), None)
+    waiting_list = next((lst for lst in all_lists if lst.is_waiting_list), None)
     return main_list, waiting_list
+
+
+def _subscription_section(subscription):
+    """Section used to route a coordination subscription: the chosen one, else the current list's."""
+    if subscription.section:
+        return subscription.section
+    lst = subscription.list
+    return lst.section if lst else None
 
 
 def _is_payment_blocked_by_full_lists(subscription):
     """
     True when subscription is outside Main/Waiting and there is no space in both Main and Waiting.
-    Missing waiting list is treated as full.
+    Missing waiting list is treated as full. Coordination events check the subscriber's section Main List.
     """
     if not subscription or not subscription.event:
         return False
@@ -281,7 +304,8 @@ def _is_payment_blocked_by_full_lists(subscription):
         return False
 
     with transaction.atomic():
-        main_list, waiting_list = _get_main_waiting_lists(subscription.event, lock=True)
+        main_list, waiting_list = _get_main_waiting_lists(
+            subscription.event, lock=True, section=_subscription_section(subscription))
         if not main_list:
             return False
         main_full = not _list_has_space(main_list)
@@ -294,6 +318,8 @@ def attempt_move_from_form_list(subscription):
     """
     If the subscription is in a non-main/waiting list and a quota or deposit transaction exists
     (or event has no cost/deposit), move it to Main List (priority) else Waiting List.
+    Coordination events: the Main List is the one of the subscriber's section; without a section
+    the subscription stays (reason 'no_section').
     Returns outcome dict or None if not applicable.
     """
     try:
@@ -325,13 +351,21 @@ def attempt_move_from_form_list(subscription):
         if not paid_flag:
             return {'status': 'stayed', 'reason': 'not_paid'}
 
+        section = _subscription_section(subscription)
+        if event.is_coordination and not section:
+            return {'status': 'stayed', 'reason': 'no_section'}
+
         with transaction.atomic():
-            main_list, waiting_list = _get_main_waiting_lists(event, lock=True)
+            main_list, waiting_list = _get_main_waiting_lists(event, lock=True, section=section)
 
             for target in [main_list, waiting_list]:
                 if _list_has_space(target):
                     subscription.list = target
-                    subscription.save(update_fields=['list'])
+                    update_fields = ['list']
+                    if target.section:
+                        subscription.section = target.section
+                        update_fields.append('section')
+                    subscription.save(update_fields=update_fields)
                     return {'status': 'moved', 'list': target.name}
 
         return {'status': 'stayed', 'reason': 'no_capacity'}
@@ -350,18 +384,18 @@ def get_action_permissions(request, action, default_perm=None):
     # Define permissions per action
     perms_map = {
         'event_detail_GET': PERM_VIEW_EVENT,
-        'event_detail_PATCH': 'events.change_event',
+        'event_detail_PATCH': PERM_CHANGE_EVENT,
         'event_detail_DELETE': 'events.delete_event',
         'subscription_detail_GET': 'events.view_subscription',
-        'subscription_detail_PATCH': 'events.change_subscription',
+        'subscription_detail_PATCH': PERM_CHANGE_SUBSCRIPTION,
         'subscription_detail_DELETE': 'events.delete_subscription',
         'event_creation_POST': 'events.add_event',
         'subscription_create_POST': 'events.add_subscription',
-        'move_subscriptions_POST': 'events.change_subscription',
+        'move_subscriptions_POST': PERM_CHANGE_SUBSCRIPTION,
         'events_list_GET': PERM_VIEW_EVENT,
         'generate_liberatorie_pdf_POST': None,  # Special case: Board only (handled below)
         'printable_liberatorie_GET': None,  # Special case: Board only (handled below)
-        'link_event_to_lists_POST': 'events.change_event',
+        'link_event_to_lists_POST': PERM_CHANGE_EVENT,
         'available_events_for_sharing_GET': PERM_VIEW_EVENT,
     }
     
@@ -467,6 +501,9 @@ def _send_form_subscription_email(subscription, assigned_label, online_payment_r
             )
     else:
         html_parts.append("<p>No payment is required for this event.</p>")
+        # Free coordination events place the subscriber at submit time (see event_form_submit)
+        if notify_lists and assigned_label:
+            html_parts.append(f"<p>You have been assigned to the <b>{xml_escape(assigned_label)}</b>.</p>")
     include_whatsapp = not ad.get('whatsapp_link_email_sent') and _whatsapp_link_eligible(subscription)
     if include_whatsapp:
         html_parts.append(_whatsapp_email_html(subscription))
@@ -503,20 +540,43 @@ def _subscription_payment_already_registered(subscription):
     return quota_paid and deposit_paid and services_paid
 
 
-def _send_online_payment_link_email(subscription):
+def _subscription_unpaid_total(subscription):
+    event = subscription.event
+    cost = Decimal(event.cost or 0)
+    deposit = Decimal(event.deposit or 0)
+    services_total = _services_total(subscription.selected_services or [])
+
+    total = Decimal('0')
+    if cost > 0 and not Transaction.objects.filter(
+        subscription=subscription,
+        type=Transaction.TransactionType.SUBSCRIPTION
+    ).exists():
+        total += cost
+    if deposit > 0 and not Transaction.objects.filter(
+        subscription=subscription,
+        type=Transaction.TransactionType.CAUZIONE
+    ).exists():
+        total += deposit
+    if services_total > 0 and not Transaction.objects.filter(
+        subscription=subscription,
+        type=Transaction.TransactionType.SERVICE
+    ).exists():
+        total += services_total
+    return total
+
+
+def _send_online_payment_link_email(subscription, force_resend=False):
     recipient = _subscription_recipient_email(subscription)
     if not recipient or not subscription.sumup_checkout_id:
         return False
 
     event = subscription.event
-    total_cost = (Decimal(event.cost or 0)
-                  + Decimal(event.deposit or 0)
-                  + _services_total(subscription.selected_services or []))
+    total_cost = _subscription_unpaid_total(subscription)
     if total_cost <= 0:
         return False
 
-    ad = subscription.additional_data or {}
-    if ad.get('online_payment_link_email_sent'):
+    ad = dict(subscription.additional_data or {})
+    if not force_resend and ad.get('online_payment_link_email_sent'):
         return False
 
     pay_link = (f"{settings.SCHEME_HOST}/event/{event.id}/pay"
@@ -528,9 +588,15 @@ def _send_online_payment_link_email(subscription):
         list_name = subscription.list.name if subscription.list else "(no list)"
         list_sentence = f"<p>Your current list is: <b>{list_name}</b>.</p>"
 
+    intro_sentence = (
+        "<p>Here is your online payment link for your subscription.</p>"
+        if force_resend
+        else "<p>Online payment has been enabled for your subscription.</p>"
+    )
+
     html_content = (
         "<html><body style='font-family:Arial,Helvetica,sans-serif;'>"
-        "<p>Online payment has been enabled for your subscription.</p>"
+        f"{intro_sentence}"
         f"<p>Amount due: <b>{total_cost} EUR</b></p>"
         f"{list_sentence}"
         "<p>Use this link to complete your payment:<br/>"
@@ -1443,19 +1509,24 @@ def _handle_subscription_detail_delete(request, sub, has_reimbursed):
 def subscription_detail(request, pk):
     try:
         sub = Subscription.objects.get(pk=pk)
-        reimbursement_flags = _subscription_reimbursement_flags(sub)
-        has_reimbursed = any(reimbursement_flags)
-
         if request.method == 'GET':
             if not get_action_permissions(request, 'subscription_detail_GET'):
                 return Response({'error': 'Non hai i permessi per visualizzare questa iscrizione.'}, status=403)
             return Response(_serialize_subscription_detail(sub), status=200)
 
         if request.method == "PATCH":
-            return _handle_subscription_detail_patch(request, sub, has_reimbursed)
+            with transaction.atomic():
+                sub = Subscription.objects.select_for_update().get(pk=pk)
+                if SumUpRefund.objects.filter(subscription=sub, status='pending').exists():
+                    return Response({'error': 'Un rimborso SumUp è in corso o ha esito incerto.'}, status=409)
+                return _handle_subscription_detail_patch(request, sub, any(_subscription_reimbursement_flags(sub)))
 
         elif request.method == "DELETE":
-            return _handle_subscription_detail_delete(request, sub, has_reimbursed)
+            with transaction.atomic():
+                sub = Subscription.objects.select_for_update().get(pk=pk)
+                if SumUpRefund.objects.filter(subscription=sub).exists():
+                    return Response({'error': 'Non è possibile eliminare un’iscrizione con rimborsi SumUp.'}, status=409)
+                return _handle_subscription_detail_delete(request, sub, any(_subscription_reimbursement_flags(sub)))
         else:
             return Response("Metodo non consentito", status=405)
     except Subscription.DoesNotExist:
@@ -1511,6 +1582,12 @@ def move_subscriptions(request):
         if not target_list.events.filter(id=target_event.id).exists():
             return Response({'error': "La lista selezionata non appartiene all'evento indicato"}, status=400)
 
+        # Sections only exist inside a coordination event: no moves across events into or out of one
+        if any(sub.event_id != target_event.id and (target_event.is_coordination or sub.event.is_coordination)
+               for sub in subscriptions):
+            return Response({'error': "Non è possibile spostare iscrizioni da o verso un evento di coordinamento"},
+                            status=400)
+
         # Check if moving the subscriptions would exceed the target list's capacity
         current_count = Subscription.objects.filter(list=target_list, event=target_event).count()
         if target_list.capacity > 0 and current_count + len(subscription_ids) > target_list.capacity:
@@ -1540,7 +1617,9 @@ def move_subscriptions(request):
                     _reset_whatsapp_link_sent(subscription)
                 subscription.list = target_list
                 subscription.event = target_event
-                subscription.save(update_fields=['list', 'event', 'additional_data'])
+                if target_list.section:
+                    subscription.section = target_list.section
+                subscription.save(update_fields=['list', 'event', 'additional_data', 'section'])
 
                 # Re-sync payment transactions to reflect the new event economics
                 quota_tx = Transaction.objects.filter(
@@ -1639,7 +1718,8 @@ def generate_liberatorie_pdf(request):
         buffer = BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4,
                                 rightMargin=1 * cm, leftMargin=1 * cm,
-                                topMargin=1 * cm, bottomMargin=1 * cm)
+                                topMargin=1 * cm, bottomMargin=1 * cm,
+                                **build_pdf_metadata(title=f"Liberatorie - {event.name}"))
         story = []
         styles = getSampleStyleSheet()
         styles.add(ParagraphStyle(name='Justify', alignment=0))  # 0 for Left alignment (1 for Center)
@@ -1858,7 +1938,7 @@ def create_sumup_checkout(subscription, total_amount, currency="EUR"):
         payer_label = "Partecipante"
 
     payload = {
-        "checkout_reference": str(subscription.pk),
+        "checkout_reference": f"{subscription.pk}-{uuid.uuid4().hex[:8]}",
         "amount": float(total_amount),
         "currency": currency,
         "description": f"Subscription {subscription.event.name} (ID {subscription.event.id}) - {payer_label} - SUB#{subscription.pk}",
@@ -1882,30 +1962,57 @@ def create_sumup_checkout(subscription, total_amount, currency="EUR"):
 
 def _ensure_sumup_transactions(subscription):
     """
-    Idempotently create quota/deposit if paid remotely. Uses unified helpers.
+    Idempotently create quota/deposit/services if paid remotely. Uses unified helpers.
     Also moves subscription out of non-ML/WL if payment succeeds and space exists.
     """
     try:
-        event_obj = subscription.event
-        cost = Decimal(event_obj.cost or 0)
-        deposit = Decimal(event_obj.deposit or 0)
-        services_total = _services_total(subscription.selected_services or [])
-        if cost <= 0 and deposit <= 0 and services_total <= 0:
-            return
+        with transaction.atomic():
+            subscription = Subscription.objects.select_for_update().select_related('event').get(pk=subscription.pk)
+            event_obj = subscription.event
+            cost = Decimal(event_obj.cost or 0)
+            deposit = Decimal(event_obj.deposit or 0)
+            services_total = _services_total(subscription.selected_services or [])
+            if cost <= 0 and deposit <= 0 and services_total <= 0:
+                return
 
-        account = Account.objects.filter(name="SumUp").first()
-        # Defaults: auto-move and send email enabled for remote payments
-        _handle_payment_status(
-            subscription=subscription,
-            account_id=account.id if account else None,
-            quota_status='paid' if cost > 0 else 'pending',
-            deposit_status='paid' if deposit > 0 else 'pending',
-            services_status='paid' if services_total > 0 else 'pending',
-            executor=None,
-            allow_delete=False,
-            auto_move_on_payment=True,
-            send_email_on_payment=True
-        )
+            quota_paid = cost <= 0 or Transaction.objects.filter(
+                subscription=subscription, type=Transaction.TransactionType.SUBSCRIPTION,
+            ).exists()
+            deposit_paid = deposit <= 0 or Transaction.objects.filter(
+                subscription=subscription, type=Transaction.TransactionType.CAUZIONE,
+            ).exists()
+            services_paid = services_total <= 0 or Transaction.objects.filter(
+                subscription=subscription, type=Transaction.TransactionType.SERVICE,
+            ).exists()
+
+            account = Account.objects.select_for_update().filter(name="SumUp").first()
+            existing_ids = set(Transaction.objects.filter(subscription=subscription).values_list('id', flat=True))
+            _handle_payment_status(
+                subscription=subscription,
+                account_id=account.id if account else None,
+                quota_status='paid' if (cost > 0 and not quota_paid) else 'pending',
+                deposit_status='paid' if (deposit > 0 and not deposit_paid) else 'pending',
+                services_status='paid' if (services_total > 0 and not services_paid) else 'pending',
+                executor=None,
+                allow_delete=False,
+                auto_move_on_payment=True,
+                send_email_on_payment=True,
+            )
+            if subscription.sumup_transaction_id and account:
+                for payment in Transaction.objects.filter(
+                    subscription=subscription,
+                    account=account,
+                    type__in=[
+                        Transaction.TransactionType.SUBSCRIPTION,
+                        Transaction.TransactionType.CAUZIONE,
+                        Transaction.TransactionType.SERVICE,
+                    ],
+                ).exclude(id__in=existing_ids):
+                    Transaction.objects.filter(pk=payment.pk).update(
+                        sumup_transaction_id=subscription.sumup_transaction_id,
+                        sumup_original_amount=payment.amount,
+                        sumup_original_type=payment.type,
+                    )
 
     except Exception as e:
         logger.exception(f"Failed _ensure_sumup_transactions for sub {subscription.pk}")
@@ -1941,7 +2048,7 @@ def _process_sumup_checkout(subscription, card_token):
             rs = (data.get("status") or "").upper()
             txs = data.get("transactions") or []
             success = rs == 'PAID' or any((t.get('status') or '').upper() == 'SUCCESSFUL' for t in txs)
-            failed = rs in ('FAILED', 'CANCELED')
+            failed = rs in ('FAILED', 'CANCELED', 'EXPIRED')
             return rs, success, failed, txs
 
         # First fetch
@@ -2008,6 +2115,71 @@ def _process_sumup_checkout(subscription, card_token):
         return 'ERROR', {"error": str(e)}
 
 
+def _inspect_sumup_checkout(checkout_id, expected_amount=None):
+    """
+    Inspect remote SumUp checkout state.
+    Returns (state, payload_or_none) where state is one of:
+      'PAID', 'PENDING', 'FAILED', 'CANCELED', 'EXPIRED', 'STALE', 'NOT_FOUND', 'ERROR'
+    """
+    try:
+        access_token = get_sumup_access_token()
+        r = requests.get(
+            f"{get_sumup_api_base_url()}/v0.1/checkouts/{checkout_id}",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=12,
+        )
+    except Exception as e:
+        logger.warning(f"[SUMUP] Inspect checkout {checkout_id} request failed: {e}")
+        return 'ERROR', {'error': str(e)}
+
+    if r.status_code in (404, 410):
+        return 'NOT_FOUND', None
+    if r.status_code != 200:
+        logger.warning(f"[SUMUP] Inspect checkout {checkout_id} returned status={r.status_code}")
+        return 'ERROR', {'status_code': r.status_code}
+
+    data = r.json() or {}
+    rs = (data.get("status") or "").upper()
+    txs = data.get("transactions") or []
+    if rs == 'PAID' or any((t.get('status') or '').upper() == 'SUCCESSFUL' for t in txs):
+        return 'PAID', data
+    if rs in ('FAILED', 'CANCELED', 'EXPIRED'):
+        return rs, data
+
+    valid_until = data.get("valid_until")
+    if valid_until:
+        parsed_valid_until = parse_datetime(str(valid_until))
+        if parsed_valid_until is not None:
+            if timezone.is_naive(parsed_valid_until):
+                parsed_valid_until = timezone.make_aware(parsed_valid_until, timezone.utc)
+            if parsed_valid_until <= timezone.now():
+                return 'EXPIRED', data
+
+    if expected_amount is not None and data.get("amount") is not None:
+        try:
+            if Decimal(str(data.get("amount"))) != Decimal(str(expected_amount)):
+                return 'STALE', data
+        except Exception:
+            pass
+
+    return 'PENDING', data
+
+
+def _deactivate_sumup_checkout(checkout_id):
+    """Best-effort deactivation of a superseded pending SumUp checkout."""
+    if not checkout_id:
+        return
+    try:
+        access_token = get_sumup_access_token()
+        requests.delete(
+            f"{get_sumup_api_base_url()}/v0.1/checkouts/{checkout_id}",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10,
+        )
+    except Exception as e:
+        logger.debug(f"[SUMUP] Deactivate checkout {checkout_id} ignored error: {e}")
+
+
 # --- End SumUp helpers ---
 
 # --- Form and Payment views ---
@@ -2035,6 +2207,8 @@ def event_form_view(_, event_id):
             'allow_online_payment': event.allow_online_payment,
             'is_allow_external': event.is_allow_external,
             'form_note': event.form_note,
+            'is_coordination': event.is_coordination,
+            'sections': [{'code': code, 'label': Section(code).label} for code in event_sections(event)],
         }, status=200)
     except Event.DoesNotExist:
         return Response({'error': "Event not found"}, status=404)
@@ -2063,7 +2237,13 @@ def event_form_status(_, event_id):
                 return False  # unlimited
             return lst.subscriptions.count() >= lst.capacity
 
-        main_list_full = is_full(main_list)
+        sections_full = {}
+        if event.is_coordination:
+            section_lists = event_lists.filter(is_main_list=True, section__isnull=False)
+            sections_full = {lst.section: is_full(lst) for lst in section_lists}
+            main_list_full = all(sections_full.values()) if sections_full else True
+        else:
+            main_list_full = is_full(main_list)
         waiting_list_full = is_full(waiting_list)
         form_list_full = is_full(form_list)
 
@@ -2085,7 +2265,8 @@ def event_form_status(_, event_id):
             "form_list_full": form_list_full,
             "form_list_capacity": getattr(form_list, 'capacity', None),
             "form_list_subscriptions": form_list.subscriptions.count() if form_list else 0,
-            "form_message": form_message
+            "form_message": form_message,
+            "sections_full": sections_full,
         }, status=200)
     except Event.DoesNotExist:
         return Response({"error": "Event not found"}, status=404)
@@ -2155,13 +2336,13 @@ def _apply_form_link_uploads(event, form_data, files):
     return form_data, None
 
 
-def _assign_form_capacity_label(event, total_cost):
+def _assign_form_capacity_label(event, total_cost, section=None):
     """Subscriptions always land in the Form List; this only decides the online-payment checkout eligibility."""
     if not (event.allow_online_payment and total_cost > 0):
         return '', False
-    main_list, waiting_list = _get_main_waiting_lists(event)
+    main_list, waiting_list = _get_main_waiting_lists(event, section=section)
     if _list_has_space(main_list):
-        return "Main List", False
+        return (main_list.name if event.is_coordination else "Main List"), False
     if _list_has_space(waiting_list):
         return "Waiting List", False
     return "Form List", True
@@ -2235,6 +2416,14 @@ def event_form_submit(request, event_id):
         if duplicate_error:
             return duplicate_error
 
+        section = None
+        if event.is_coordination:
+            section = (request.data.get("section") or "").strip() or None
+            if not section:
+                return Response({"error": "Section is required"}, status=400)
+            if section not in event_sections(event):
+                return Response({"error": "Invalid section"}, status=400)
+
         # --- Handle file uploads for 'l' type fields BEFORE validation ---
         form_data, upload_error = _apply_form_link_uploads(event, form_data, request.FILES)
         if upload_error:
@@ -2269,13 +2458,21 @@ def event_form_submit(request, event_id):
             external_last_name=external_last_name,
             external_has_esncard=external_has_esncard,
             external_esncard_number=external_esncard_number,
-            external_whatsapp_number=external_whatsapp_number
+            external_whatsapp_number=external_whatsapp_number,
+            section=section,
         )
 
         total_cost = (event.cost or Decimal('0')) + (event.deposit or Decimal('0')) + _services_total(normalized_selected)
 
         # --- Capacity check (must happen before SumUp checkout creation) ---
-        assigned_label, capacity_blocked = _assign_form_capacity_label(event, total_cost)
+        assigned_label, capacity_blocked = _assign_form_capacity_label(event, total_cost, section)
+
+        # Free coordination events: nothing to pay, so place the subscriber right away
+        # (section Main List, else Waiting List, else stays in the Form List)
+        if event.is_coordination and total_cost <= 0:
+            move_info = attempt_move_from_form_list(sub)
+            if move_info and move_info.get('status') == 'moved' and event.notify_list:
+                assigned_label = move_info.get('list') or ''
 
         # Do not create a remote checkout until ESNcard eligibility is known.
         payment_blocked = _form_payment_blocked_by_esncard(event, profile, total_cost)
@@ -2304,7 +2501,7 @@ def event_form_submit(request, event_id):
             "payment_blocked": payment_blocked,
             "payment_blocked_reason": "esncard_expired" if payment_blocked else None,
             "payment_blocked_message": (
-                "A valid ESNcard is required for online payment. Please renew your ESNcard before paying."
+                PAYMENT_ESNCARD_REQUIRED_MESSAGE
                 if payment_blocked else ""
             ),
             "capacity_blocked": capacity_blocked,
@@ -2368,8 +2565,14 @@ def subscription_payment_status(_, pk):
         and not _subscription_payment_already_registered(sub)
         and _is_payment_blocked_by_full_lists(sub)
     )
+    blocked_reason = None
+    blocked_message = ""
     if esncard_payment_blocked:
-        payment_blocked = True
+        blocked_reason = "esncard_expired"
+        blocked_message = PAYMENT_ESNCARD_REQUIRED_MESSAGE
+    elif payment_blocked:
+        blocked_reason = "sold_out"
+        blocked_message = PAYMENT_SOLD_OUT_MESSAGE
 
     return Response({
         "subscription_id": sub.pk,
@@ -2379,14 +2582,9 @@ def subscription_payment_status(_, pk):
         "services_status": services_status,
         "sumup_checkout_id": sub.sumup_checkout_id,
         "sumup_transaction_id": sub.sumup_transaction_id,
-        "payment_blocked": payment_blocked,
-        "payment_blocked_reason": (
-            "esncard_expired" if esncard_payment_blocked else "sold_out" if payment_blocked else None
-        ),
-        "payment_blocked_message": (
-            "A valid ESNcard is required for online payment. Please renew your ESNcard before paying."
-            if esncard_payment_blocked else PAYMENT_SOLD_OUT_MESSAGE if payment_blocked else ""
-        ),
+        "payment_blocked": esncard_payment_blocked or payment_blocked,
+        "payment_blocked_reason": blocked_reason,
+        "payment_blocked_message": blocked_message,
     }, status=200)
 
 
@@ -2473,7 +2671,7 @@ def subscription_process_payment(request, pk):
             return Response({
                 "status": "BLOCKED",
                 "error": "esncard_expired",
-                "message": "A valid ESNcard is required for online payment. Please renew your ESNcard before paying.",
+                "message": PAYMENT_ESNCARD_REQUIRED_MESSAGE,
             }, status=403)
 
         should_block_payment = bool(
@@ -2555,7 +2753,7 @@ def sumup_webhook(request):
         remote_status = (payload.get("status") or "").upper()
         txs = payload.get("transactions") or []
         success = remote_status == "PAID" or any((t.get("status") or "").upper() == "SUCCESSFUL" for t in txs)
-        failed = remote_status in ("FAILED", "CANCELED")
+        failed = remote_status in ("FAILED", "CANCELED", "EXPIRED")
 
         if success and not already_paid:
             # capture transaction id (first successful)
@@ -2573,9 +2771,263 @@ def sumup_webhook(request):
                 sub.save(update_fields=["additional_data"])
             return Response({"status": "failed", "remote_status": remote_status}, status=200)
         return Response({"status": "pending", "remote_status": remote_status}, status=200)
-    except Exception as e:
+    except Exception:
         logger.exception(f"Webhook exception for checkout {checkout_id}")
-        return Response({"status": "error", "detail": str(e)}, status=200)
+        return Response({"status": "error", "detail": "Webhook processing error."}, status=200)
+
+
+def _user_can_manage_event_payment_links(user, event):
+    """Allow superusers, Board members, event organizers, or users with event/subscription change perms."""
+    if not user or not user.is_authenticated:
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    if user.groups.filter(name__in=['Board', 'Board Members', 'BoardMember']).exists():
+        return True
+    profile = getattr(user, 'profile', None)
+    if profile and EventOrganizer.objects.filter(event=event, profile=profile).exists():
+        return True
+    return user.has_perm(PERM_CHANGE_SUBSCRIPTION) or user.has_perm(PERM_CHANGE_EVENT)
+
+
+def _reconcile_paid_remote_checkout(subscription_id, remote_data):
+    """Persist remote SumUp completion locally when discovered during checkout inspection."""
+    txs = (remote_data or {}).get('transactions') or []
+    successful_tx = next((t for t in txs if (t.get('status') or '').upper() == 'SUCCESSFUL'), None)
+    with transaction.atomic():
+        locked_sub = (
+            Subscription.objects
+            .select_related('event', 'list', 'profile')
+            .select_for_update()
+            .get(pk=subscription_id)
+        )
+        if successful_tx and not locked_sub.sumup_transaction_id:
+            locked_sub.sumup_transaction_id = successful_tx.get('id')
+            locked_sub.save(update_fields=['sumup_transaction_id'])
+        _ensure_sumup_transactions(locked_sub)
+
+
+def _ensure_active_checkout_for_resend(sub, amount_due, force_new=False):
+    """
+    Verify existing checkout (if any) and create a new SumUp checkout if missing,
+    expired/failed/stale, or when force_new=True.
+    Returns (ok, updated_sub_or_None, created_new_bool, error_payload_or_None, error_status).
+    """
+    ad = sub.additional_data or {}
+    payment_failed_locally = bool(ad.get('payment_failed'))
+    need_new_checkout = not bool(sub.sumup_checkout_id)
+    deactivate_old_id = None
+
+    if sub.sumup_checkout_id:
+        remote_state, remote_data = _inspect_sumup_checkout(sub.sumup_checkout_id, expected_amount=amount_due)
+        if remote_state == 'PAID':
+            _reconcile_paid_remote_checkout(sub.pk, remote_data)
+            return False, None, False, {
+                'error': "Il pagamento online risulta già completato su SumUp. Lo stato è stato aggiornato.",
+                'code': 'already_paid',
+                'already_paid': True,
+            }, 400
+        if remote_state == 'ERROR':
+            return False, None, False, {
+                'error': "Impossibile verificare lo stato del pagamento su SumUp. Riprova più tardi.",
+                'code': 'sumup_error',
+            }, 502
+        if remote_state in ('FAILED', 'CANCELED', 'EXPIRED', 'STALE', 'NOT_FOUND') or payment_failed_locally:
+            need_new_checkout = True
+        elif force_new:
+            need_new_checkout = True
+            deactivate_old_id = sub.sumup_checkout_id
+
+    if not need_new_checkout:
+        return True, sub, False, None, 200
+
+    if deactivate_old_id:
+        _deactivate_sumup_checkout(deactivate_old_id)
+    try:
+        new_checkout_id, _ = create_sumup_checkout(sub, amount_due, currency="EUR")
+    except Exception as e:
+        logger.exception(f"Failed creating new SumUp checkout for subscription {sub.pk}: {e}")
+        return False, None, False, {
+            'error': "Errore durante la creazione del nuovo link di pagamento SumUp.",
+            'code': 'sumup_create_error',
+        }, 502
+
+    with transaction.atomic():
+        locked_sub = (
+            Subscription.objects
+            .select_related('event', 'list', 'profile')
+            .select_for_update()
+            .get(pk=sub.pk)
+        )
+        if _subscription_payment_already_registered(locked_sub) or locked_sub.sumup_transaction_id is not None:
+            return False, None, False, {
+                'error': "L'iscrizione risulta già pagata.",
+                'code': 'already_paid',
+                'already_paid': True,
+            }, 400
+        locked_sub.sumup_checkout_id = new_checkout_id
+        locked_ad = dict(locked_sub.additional_data or {})
+        locked_ad.pop('payment_failed', None)
+        locked_sub.additional_data = locked_ad
+        locked_sub.save(update_fields=['sumup_checkout_id', 'additional_data'])
+        return True, locked_sub, True, None, 200
+
+
+def _send_payment_link_for_subscription(sub, *, force_new=False):
+    """
+    Validate eligibility, ensure an active SumUp checkout (reusing valid pending ones
+    or creating a new checkout when missing/expired/failed), and send the payment email.
+    """
+    event = sub.event
+    if not event.allow_online_payment:
+        return False, {
+            'error': "I pagamenti online non sono abilitati per questo evento.",
+            'code': 'online_payment_disabled',
+        }, 400
+
+    if _subscription_payment_already_registered(sub) or sub.sumup_transaction_id is not None:
+        return False, {
+            'error': "L'iscrizione risulta già pagata.",
+            'code': 'already_paid',
+            'already_paid': True,
+        }, 400
+
+    amount_due = _subscription_unpaid_total(sub)
+    if amount_due <= 0:
+        return False, {
+            'error': "Nessun importo da pagare per questa iscrizione.",
+            'code': 'no_amount_due',
+        }, 400
+
+    recipient = _subscription_recipient_email(sub)
+    if not recipient:
+        return False, {
+            'error': "Nessun indirizzo email disponibile per questa iscrizione.",
+            'code': 'missing_email',
+        }, 400
+
+    if _form_payment_blocked_by_esncard(event, sub.profile, amount_due):
+        return False, {
+            'error': "ESNcard scaduta o mancante: il partecipante deve rinnovare la ESNcard prima di pagare online.",
+            'code': 'esncard_expired',
+        }, 400
+
+    if _is_payment_blocked_by_full_lists(sub):
+        return False, {
+            'error': "Le liste (Main List e Waiting List) sono piene: impossibile inviare il link di pagamento.",
+            'code': 'sold_out',
+        }, 400
+
+    ok, sub_after_checkout, created_new, err_payload, err_status = _ensure_active_checkout_for_resend(
+        sub, amount_due, force_new=force_new
+    )
+    if not ok:
+        return False, err_payload, err_status
+
+    if not _send_online_payment_link_email(sub_after_checkout, force_resend=True):
+        return False, {
+            'error': "Invio dell'email con il link di pagamento non riuscito.",
+            'code': 'email_send_failed',
+        }, 500
+
+    return True, {
+        'message': "Nuovo link di pagamento generato e inviato." if created_new else "Link di pagamento inviato nuovamente.",
+        'subscription_id': sub_after_checkout.pk,
+        'sumup_checkout_id': sub_after_checkout.sumup_checkout_id,
+        'new_checkout_created': created_new,
+        'recipient': recipient,
+    }, 200
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def subscription_send_payment_link(request, pk):
+    """
+    Organizer/Board endpoint to send or resend the online payment link for one unpaid subscription.
+    If the previous SumUp checkout expired or failed (or force_new=true), creates a new checkout.
+    """
+    try:
+        sub = Subscription.objects.select_related('event', 'list', 'profile').get(pk=pk)
+    except Subscription.DoesNotExist:
+        return Response({'error': "L'iscrizione non esiste"}, status=404)
+
+    if not _user_can_manage_event_payment_links(request.user, sub.event):
+        return Response({'error': 'Non hai i permessi per inviare il link di pagamento per questo evento.'}, status=403)
+
+    force_new = _get_bool(request.data or {}, 'force_new', False)
+    ok, payload, http_status = _send_payment_link_for_subscription(sub, force_new=force_new)
+    return Response(payload, status=http_status if not ok else 200)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def send_payment_links(request):
+    """
+    Batch endpoint for event organizers/Board to send or resend payment links
+    for a list of selected subscriptions. Skips already-paid entries cleanly.
+    """
+    payload = request.data or {}
+    raw_ids = payload.get('subscriptionIds')
+    if not isinstance(raw_ids, list) or not raw_ids:
+        return Response({'error': "Seleziona almeno un'iscrizione."}, status=400)
+
+    # Preserve order while deduplicating IDs
+    try:
+        subscription_ids = list(dict.fromkeys(int(x) for x in raw_ids))
+    except (TypeError, ValueError):
+        return Response({'error': "ID iscrizioni non validi."}, status=400)
+    force_new = _get_bool(payload, 'force_new', False)
+
+    subs_by_id = {
+        s.pk: s
+        for s in Subscription.objects.select_related('event', 'list', 'profile').filter(pk__in=subscription_ids)
+    }
+    if len(subs_by_id) != len(subscription_ids):
+        return Response({'error': "Alcune iscrizioni selezionate non esistono più."}, status=400)
+
+    for sub in subs_by_id.values():
+        if not _user_can_manage_event_payment_links(request.user, sub.event):
+            return Response(
+                {'error': 'Non hai i permessi per inviare il link di pagamento per uno o più eventi selezionati.'},
+                status=403,
+            )
+
+    sent = []
+    skipped = []
+    failed = []
+    for sub_id in subscription_ids:
+        sub = subs_by_id[sub_id]
+        ok, res, _ = _send_payment_link_for_subscription(sub, force_new=force_new)
+        if ok:
+            sent.append({
+                'subscription_id': sub.pk,
+                'recipient': res.get('recipient'),
+                'sumup_checkout_id': res.get('sumup_checkout_id'),
+                'new_checkout_created': bool(res.get('new_checkout_created')),
+            })
+        elif res.get('code') == 'already_paid':
+            skipped.append({
+                'subscription_id': sub.pk,
+                'code': 'already_paid',
+                'reason': res.get('error'),
+                'reconciled_remote': bool(res.get('already_paid')),
+            })
+        else:
+            failed.append({
+                'subscription_id': sub.pk,
+                'code': res.get('code') or 'error',
+                'reason': res.get('error'),
+            })
+
+    return Response({
+        'sent_count': len(sent),
+        'new_checkout_count': sum(1 for item in sent if item['new_checkout_created']),
+        'skipped_count': len(skipped),
+        'failed_count': len(failed),
+        'sent': sent,
+        'skipped': skipped,
+        'failed': failed,
+    }, status=200)
 
 
 def _parse_json_dict_or_empty(raw_value):
@@ -2749,6 +3201,11 @@ def link_event_to_lists(request):
             'error': 'One or both events not found'
         }, status=404)
 
+    if source_event.is_coordination or target_event.is_coordination:
+        return Response({
+            'error': 'Coordination events cannot share lists with other events'
+        }, status=400)
+
     # Get all lists from source event
     source_lists = source_event.lists.all()
 
@@ -2799,7 +3256,8 @@ def available_events_for_sharing(request):
         return Response({'error': 'Non hai i permessi per visualizzare gli eventi disponibili per la condivisione.'}, status=403)
     
     # Get all events that have at least one list
-    events_with_lists = Event.objects.prefetch_related('lists').annotate(
+    # Coordination events never share their (section) lists
+    events_with_lists = Event.objects.filter(is_coordination=False).prefetch_related('lists').annotate(
         lists_count=Count('lists')
     ).filter(lists_count__gt=0).order_by('-date')
 

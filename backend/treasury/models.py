@@ -104,6 +104,9 @@ class Transaction(BaseEntity):
 
     # Optional receipt link (uploaded file stored on Drive)
     receipt_link = models.URLField(max_length=512, blank=True)
+    sumup_transaction_id = models.CharField(max_length=255, blank=True, null=True)
+    sumup_original_amount = models.DecimalField(max_digits=9, decimal_places=2, blank=True, null=True)
+    sumup_original_type = models.CharField(max_length=30, blank=True, null=True)
 
     def clean(self):
         # Validate fields based on transaction type
@@ -154,6 +157,21 @@ class Transaction(BaseEntity):
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
+            if self.subscription_id:
+                from events.models import Subscription
+                Subscription.objects.select_for_update().get(pk=self.subscription_id)
+                pending = SumUpRefund.objects.filter(subscription_id=self.subscription_id, status='pending')
+                is_sumup_refund = (
+                    not self.pk
+                    and self.type in (
+                        self.TransactionType.RIMBORSO_QUOTA,
+                        self.TransactionType.RIMBORSO_CAUZIONE,
+                        self.TransactionType.RIMBORSO_SERVICE,
+                    )
+                    and pending.filter(sumup_transaction_id=self.sumup_transaction_id).exists()
+                )
+                if pending.exists() and not is_sumup_refund:
+                    raise ValidationError('Un rimborso SumUp è in corso o ha esito incerto.')
             self.clean()
             if self.pk:
                 # Lock current stored version
@@ -181,6 +199,11 @@ class Transaction(BaseEntity):
 
     def delete(self, *args, **kwargs):
         with transaction.atomic():
+            if self.subscription_id:
+                from events.models import Subscription
+                Subscription.objects.select_for_update().get(pk=self.subscription_id)
+                if SumUpRefund.objects.filter(subscription_id=self.subscription_id, status='pending').exists():
+                    raise ValidationError('Un rimborso SumUp è in corso o ha esito incerto.')
             self.account.balance = Decimal(str(self.account.balance)) - Decimal(str(self.amount))
             self.account.save()
             super(Transaction, self).delete(*args, **kwargs)
@@ -210,3 +233,15 @@ class ReimbursementRequest(models.Model):
     @property
     def is_reimbursed(self):
         return self.reimbursement_transaction is not None
+
+
+class SumUpRefund(models.Model):
+    subscription = models.ForeignKey('events.Subscription', on_delete=models.PROTECT)
+    sumup_transaction_id = models.CharField(max_length=255)
+    executor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    account = models.ForeignKey(Account, on_delete=models.PROTECT)
+    items = models.JSONField()
+    amount = models.DecimalField(max_digits=9, decimal_places=2)
+    status = models.CharField(max_length=16, default='pending')
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)

@@ -101,6 +101,158 @@ class TreasuryBaseTestCase(APITestCase):
 		self.client.force_authenticate(user=user)
 
 
+class SumUpRefundTests(TreasuryBaseTestCase):
+	def setUp(self):
+		self.board = _create_user(_create_profile("refund-board@example.com"))
+		self.board.groups.add(self.group_board)
+		self.other = _create_user(_create_profile("refund-other@example.com"))
+		self.account = _create_account("SumUp", user=self.board)
+		self.cash = _create_account("Cash", user=self.board)
+		self.event = _create_event(cost=Decimal('10'), deposit=Decimal('5'))
+		self.subscription = Subscription.objects.create(
+			profile=_create_profile("refund-payer@example.com"),
+			event=self.event, list=_create_event_list(self.event),
+			sumup_transaction_id='sumup-transaction',
+		)
+		for tx_type, amount in [('subscription', Decimal('10')), ('cauzione', Decimal('5'))]:
+			Transaction.objects.create(
+				subscription=self.subscription, account=self.account, type=tx_type,
+				amount=amount, description=tx_type, sumup_transaction_id='sumup-transaction',
+				sumup_original_amount=amount, sumup_original_type=tx_type,
+			)
+		self.url = f'/backend/sumup/refunds/{self.subscription.pk}/'
+		self.authenticate(self.board)
+
+	@patch('treasury.sumup_refunds.requests.post')
+	@patch('treasury.sumup_refunds.requests.get')
+	def test_partial_refund_records_only_selected_item(self, get, post):
+		get.return_value.json.return_value = {
+			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',
+			'amount': 15, 'status': 'SUCCESSFUL',
+		}
+		post.return_value.status_code = 201
+		response = self.client.post(self.url, {'items': ['deposit']}, format='json')
+		self.assertEqual(response.status_code, 201)
+		self.assertEqual(post.call_args.kwargs['json'], {'amount': 500})
+		self.account.refresh_from_db()
+		self.assertEqual(self.account.balance, Decimal('10'))
+		self.assertEqual(
+			Transaction.objects.get(subscription=self.subscription, type='rimborso_cauzione').amount,
+			Decimal('-5'),
+		)
+		self.assertFalse(Transaction.objects.filter(subscription=self.subscription, type='rimborso_quota').exists())
+		self.assertEqual(self.client.post(self.url, {'items': ['deposit']}, format='json').status_code, 400)
+		self.assertEqual(post.call_count, 1)
+
+	def test_non_board_cannot_preview_or_refund(self):
+		self.authenticate(self.other)
+		self.assertEqual(self.client.get(self.url).status_code, 403)
+		self.assertEqual(self.client.post(self.url, {'items': ['quota']}, format='json').status_code, 403)
+
+	def test_unverified_or_cash_payments_are_not_eligible(self):
+		payment = Transaction.objects.get(subscription=self.subscription, type='cauzione')
+		payment.account = self.cash
+		payment.save()
+		items = {item['key']: item for item in self.client.get(self.url).data['items']}
+		self.assertTrue(items['quota']['eligible'])
+		self.assertFalse(items['deposit']['eligible'])
+		self.assertEqual(self.client.post(self.url, {'items': ['deposit']}, format='json').status_code, 400)
+
+	@patch('treasury.sumup_refunds.requests.post')
+	@patch('treasury.sumup_refunds.requests.get')
+	def test_timeout_blocks_retry_without_recording_refund(self, get, post):
+		import requests
+		get.return_value.json.return_value = {
+			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',
+			'amount': 15, 'status': 'SUCCESSFUL',
+		}
+		post.side_effect = requests.Timeout()
+		self.assertEqual(self.client.post(self.url, {'items': ['quota']}, format='json').status_code, 503)
+		self.assertEqual(self.client.post(self.url, {'items': ['quota']}, format='json').status_code, 409)
+		self.assertEqual(post.call_count, 1)
+		self.assertFalse(Transaction.objects.filter(subscription=self.subscription, type='rimborso_quota').exists())
+
+	@patch('treasury.sumup_refunds.requests.post')
+	@patch('treasury.sumup_refunds.requests.get')
+	def test_explicit_rejection_allows_retry_but_server_error_does_not(self, get, post):
+		get.return_value.json.return_value = {
+			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',
+			'amount': 15, 'status': 'SUCCESSFUL',
+		}
+		post.return_value.status_code = 422
+		payload = {'items': ['quota']}
+		self.assertEqual(self.client.post(self.url, payload, format='json').status_code, 409)
+		self.assertFalse(self.client.get(self.url).data['blocked_reason'])
+
+		post.return_value.status_code = 500
+		self.assertEqual(self.client.post(self.url, payload, format='json').status_code, 503)
+		self.assertTrue(self.client.get(self.url).data['blocked_reason'])
+		self.assertEqual(self.client.post(self.url, payload, format='json').status_code, 409)
+		self.assertEqual(post.call_count, 2)
+		self.assertFalse(Transaction.objects.filter(subscription=self.subscription, type='rimborso_quota').exists())
+
+	@patch('treasury.sumup_refunds.requests.post')
+	@patch('treasury.sumup_refunds.requests.get')
+	def test_existing_external_refund_blocks_automatic_refund(self, get, post):
+		get.return_value.json.return_value = {
+			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',
+			'amount': 15, 'status': 'REFUNDED',
+			'transaction_events': [{'event_type': 'REFUND', 'status': 'REFUNDED', 'amount': 5}],
+		}
+		response = self.client.post(self.url, {'items': ['quota']}, format='json')
+		self.assertEqual(response.status_code, 409)
+		post.assert_not_called()
+		self.assertFalse(Transaction.objects.filter(subscription=self.subscription, type='rimborso_quota').exists())
+
+	@patch('treasury.sumup_refunds.requests.post')
+	@patch('treasury.sumup_refunds.requests.get')
+	def test_total_refund_records_both_items(self, get, post):
+		get.return_value.json.return_value = {
+			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',
+			'amount': 15, 'status': 'SUCCESSFUL',
+		}
+		post.return_value.status_code = 201
+		response = self.client.post(self.url, {'items': ['quota', 'deposit']}, format='json')
+		self.assertEqual(response.status_code, 201)
+		self.assertEqual(post.call_args.kwargs['json'], {'amount': 1500})
+		self.account.refresh_from_db()
+		self.assertEqual(self.account.balance, Decimal('0'))
+		self.assertEqual(Transaction.objects.filter(
+			subscription=self.subscription, type__in=['rimborso_quota', 'rimborso_cauzione'],
+		).count(), 2)
+
+	@patch('treasury.sumup_refunds.requests.post')
+	@patch('treasury.sumup_refunds.requests.get')
+	def test_remaining_item_can_be_refunded_after_partial_refund(self, get, post):
+		remote = {
+			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',
+			'amount': 15, 'status': 'SUCCESSFUL',
+		}
+		get.return_value.json.return_value = remote
+		post.return_value.status_code = 201
+		self.assertEqual(self.client.post(self.url, {'items': ['deposit']}, format='json').status_code, 201)
+		remote.update(status='REFUNDED', transaction_events=[
+			{'event_type': 'REFUND', 'status': 'REFUNDED', 'amount': 5},
+		])
+		self.assertEqual(self.client.post(self.url, {'items': ['quota']}, format='json').status_code, 201)
+		self.assertEqual(post.call_count, 2)
+
+	@patch('treasury.sumup_refunds.requests.post')
+	@patch('treasury.sumup_refunds.requests.get')
+	def test_pending_blocks_manual_refund(self, get, post):
+		import requests
+		get.return_value.json.return_value = {
+			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',
+			'amount': 15, 'status': 'SUCCESSFUL',
+		}
+		post.side_effect = requests.Timeout()
+		self.assertEqual(self.client.post(self.url, {'items': ['quota']}, format='json').status_code, 503)
+		response = self.client.post('/backend/reimburse_quota/', {
+			'event': self.event.pk, 'subscription_id': self.subscription.pk, 'account': self.account.pk,
+		}, format='json')
+		self.assertEqual(response.status_code, 409)
+
+
 class AccountTests(TreasuryBaseTestCase):
 	"""Tests for account endpoints."""
 
