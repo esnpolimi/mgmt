@@ -68,6 +68,8 @@ Share `graphify-out/graph.json`, `graphify-out/GRAPH_REPORT.md`, and
 After structural code changes, rebuild with `graphify extract . --code-only` and
 `graphify cluster-only . --no-label`, then include updated outputs in the PR.
 Only the regenerable cache, manifest, and machine-specific Graphify metadata are ignored.
+`graphify-out/**` is generated, so it is excluded from SonarCloud in both
+`.sonarcloud.properties` (automatic analysis) and `sonar-project.properties`.
 The root [`.graphifyignore`](../../.graphifyignore) excludes local deployment
 configuration, credentials, and logs from scans; review it before adding paths.
 

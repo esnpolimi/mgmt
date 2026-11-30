@@ -4,19 +4,14 @@ import {Alert, Box, Button, CircularProgress, Container, Typography} from '@mui/
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {fetchCustom} from '../../api/api';
 
-const WHATSAPP_CHAT_ORIGIN = 'https://chat.whatsapp.com';
+const WHATSAPP_CHAT_PREFIX = 'https://chat.whatsapp.com/';
+const INVITE_PATH_RE = /^https:\/\/chat\.whatsapp\.com\/((?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+)\/?(?:[?#].*)?$/;
 
+// Rebuilds the redirect from a constant origin so only a whitelisted invite path reaches window.location.
 function sanitizeWhatsAppInviteUrl(rawUrl) {
     if (typeof rawUrl !== 'string') return null;
-    try {
-        const parsed = new URL(rawUrl.trim());
-        if (parsed.protocol !== 'https:' || parsed.hostname !== 'chat.whatsapp.com') {
-            return null;
-        }
-        return new URL(`${parsed.pathname}${parsed.search}${parsed.hash}`, WHATSAPP_CHAT_ORIGIN).href;
-    } catch {
-        return null;
-    }
+    const match = INVITE_PATH_RE.exec(rawUrl.trim());
+    return match ? `${WHATSAPP_CHAT_PREFIX}${match[1]}` : null;
 }
 
 /**
