@@ -51,7 +51,7 @@ from events.serializers import (
 )
 from profiles.models import Profile
 from utils.permissions import profile_email_verified
-from treasury.models import Transaction, Account
+from treasury.models import Transaction, Account, SumUpRefund
 
 logger = logging.getLogger(__name__)
 
@@ -1504,19 +1504,24 @@ def _handle_subscription_detail_delete(request, sub, has_reimbursed):
 def subscription_detail(request, pk):
     try:
         sub = Subscription.objects.get(pk=pk)
-        reimbursement_flags = _subscription_reimbursement_flags(sub)
-        has_reimbursed = any(reimbursement_flags)
-
         if request.method == 'GET':
             if not get_action_permissions(request, 'subscription_detail_GET'):
                 return Response({'error': 'Non hai i permessi per visualizzare questa iscrizione.'}, status=403)
             return Response(_serialize_subscription_detail(sub), status=200)
 
         if request.method == "PATCH":
-            return _handle_subscription_detail_patch(request, sub, has_reimbursed)
+            with transaction.atomic():
+                sub = Subscription.objects.select_for_update().get(pk=pk)
+                if SumUpRefund.objects.filter(subscription=sub, status='pending').exists():
+                    return Response({'error': 'Un rimborso SumUp è in corso o ha esito incerto.'}, status=409)
+                return _handle_subscription_detail_patch(request, sub, any(_subscription_reimbursement_flags(sub)))
 
         elif request.method == "DELETE":
-            return _handle_subscription_detail_delete(request, sub, has_reimbursed)
+            with transaction.atomic():
+                sub = Subscription.objects.select_for_update().get(pk=pk)
+                if SumUpRefund.objects.filter(subscription=sub).exists():
+                    return Response({'error': 'Non è possibile eliminare un’iscrizione con rimborsi SumUp.'}, status=409)
+                return _handle_subscription_detail_delete(request, sub, any(_subscription_reimbursement_flags(sub)))
         else:
             return Response("Metodo non consentito", status=405)
     except Subscription.DoesNotExist:
@@ -1956,41 +1961,53 @@ def _ensure_sumup_transactions(subscription):
     Also moves subscription out of non-ML/WL if payment succeeds and space exists.
     """
     try:
-        event_obj = subscription.event
-        cost = Decimal(event_obj.cost or 0)
-        deposit = Decimal(event_obj.deposit or 0)
-        services_total = _services_total(subscription.selected_services or [])
-        if cost <= 0 and deposit <= 0 and services_total <= 0:
-            return
+        with transaction.atomic():
+            subscription = Subscription.objects.select_for_update().select_related('event').get(pk=subscription.pk)
+            event_obj = subscription.event
+            cost = Decimal(event_obj.cost or 0)
+            deposit = Decimal(event_obj.deposit or 0)
+            services_total = _services_total(subscription.selected_services or [])
+            if cost <= 0 and deposit <= 0 and services_total <= 0:
+                return
 
-        quota_paid = cost <= 0 or Transaction.objects.filter(
-            subscription=subscription,
-            type=Transaction.TransactionType.SUBSCRIPTION,
-        ).exists()
-        deposit_paid = deposit <= 0 or Transaction.objects.filter(
-            subscription=subscription,
-            type=Transaction.TransactionType.CAUZIONE,
-        ).exists()
-        services_paid = services_total <= 0 or Transaction.objects.filter(
-            subscription=subscription,
-            type=Transaction.TransactionType.SERVICE,
-        ).exists()
+            quota_paid = cost <= 0 or Transaction.objects.filter(
+                subscription=subscription, type=Transaction.TransactionType.SUBSCRIPTION,
+            ).exists()
+            deposit_paid = deposit <= 0 or Transaction.objects.filter(
+                subscription=subscription, type=Transaction.TransactionType.CAUZIONE,
+            ).exists()
+            services_paid = services_total <= 0 or Transaction.objects.filter(
+                subscription=subscription, type=Transaction.TransactionType.SERVICE,
+            ).exists()
 
-        account = Account.objects.filter(name="SumUp").first()
-        # Defaults: auto-move and send email enabled for remote payments.
-        # Pass 'pending' (with allow_delete=False) for items already paid so
-        # earlier office/cash transactions keep their original account.
-        _handle_payment_status(
-            subscription=subscription,
-            account_id=account.id if account else None,
-            quota_status='paid' if (cost > 0 and not quota_paid) else 'pending',
-            deposit_status='paid' if (deposit > 0 and not deposit_paid) else 'pending',
-            services_status='paid' if (services_total > 0 and not services_paid) else 'pending',
-            executor=None,
-            allow_delete=False,
-            auto_move_on_payment=True,
-            send_email_on_payment=True
-        )
+            account = Account.objects.select_for_update().filter(name="SumUp").first()
+            existing_ids = set(Transaction.objects.filter(subscription=subscription).values_list('id', flat=True))
+            _handle_payment_status(
+                subscription=subscription,
+                account_id=account.id if account else None,
+                quota_status='paid' if (cost > 0 and not quota_paid) else 'pending',
+                deposit_status='paid' if (deposit > 0 and not deposit_paid) else 'pending',
+                services_status='paid' if (services_total > 0 and not services_paid) else 'pending',
+                executor=None,
+                allow_delete=False,
+                auto_move_on_payment=True,
+                send_email_on_payment=True,
+            )
+            if subscription.sumup_transaction_id and account:
+                for payment in Transaction.objects.filter(
+                    subscription=subscription,
+                    account=account,
+                    type__in=[
+                        Transaction.TransactionType.SUBSCRIPTION,
+                        Transaction.TransactionType.CAUZIONE,
+                        Transaction.TransactionType.SERVICE,
+                    ],
+                ).exclude(id__in=existing_ids):
+                    Transaction.objects.filter(pk=payment.pk).update(
+                        sumup_transaction_id=subscription.sumup_transaction_id,
+                        sumup_original_amount=payment.amount,
+                        sumup_original_type=payment.type,
+                    )
 
     except Exception as e:
         logger.exception(f"Failed _ensure_sumup_transactions for sub {subscription.pk}")

@@ -3767,7 +3767,10 @@ class ResendPaymentLinkTests(EventsBaseTestCase):
 		self.assertTrue(response.data["already_paid"])
 		sub.refresh_from_db()
 		self.assertEqual(sub.sumup_transaction_id, "tx_remote_1")
-		self.assertTrue(Transaction.objects.filter(subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION).exists())
+		payment = Transaction.objects.get(subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION)
+		self.assertEqual(payment.sumup_transaction_id, "tx_remote_1")
+		self.assertEqual(payment.sumup_original_type, Transaction.TransactionType.SUBSCRIPTION)
+		self.assertEqual(payment.sumup_original_amount, payment.amount)
 		# Payment confirmation email is sent on reconciliation, NOT a payment link email
 		self.assertEqual(len(mail.outbox), 1)
 		self.assertIn("Payment confirmed", mail.outbox[0].subject)

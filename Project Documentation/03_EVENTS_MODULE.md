@@ -14,6 +14,9 @@ Responsibilities:
 - payment-state synchronization with treasury
 - organizer utilities (move, waivers, shared lists)
 
+If an event cannot be loaded, the event page displays the request error and a
+link back to the event list instead of rendering missing event data.
+
 ## 2. Domain Model
 
 ### 2.1 Event
@@ -216,7 +219,7 @@ Behavior:
 1. open menu/modal with reimbursable-item selection
 2. available items: fee, additional services, deposit
 3. checkbox disabled when item is already reimbursed or not paid
-4. icon disabled when no item is reimbursable
+4. icon disabled when no item is reimbursable, except for Board members who can open the SumUp flow
 5. submit uses frontend orchestration across existing endpoints
 6. partial outcomes are managed per item (OK/Error)
 
@@ -226,6 +229,7 @@ Operational note:
 - in partial errors, successful items stay confirmed and failed items can be retried
 - with current backend logic, "services only" is allowed only if fee is already reimbursed
 - frontend action rendering enables reimburse menu also for service-only events (no fee/deposit), based on presence of configured event services and paid service status on subscription
+- Board members can select a digital SumUp refund using the proposed `GET`/`POST /sumup/refunds/<subscription_id>/` contract. The frontend displays backend-provided amounts and eligibility, confirms the total and original payment method, and warns against retrying an uncertain outcome. This endpoint is not implemented by this frontend change; manual refunds remain unchanged.
 
 ### 5.7 WhatsApp Group Link Sharing
 
