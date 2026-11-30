@@ -13,6 +13,9 @@ Responsibilities:
 - profile data exposure for events/treasury modules
 - ESNcard actions from profile view integrated with treasury (issuance and revocation)
 
+The public Erasmus and ESNer registration forms share the same client-side
+email format check as event forms. Server-side validation remains authoritative.
+
 ## 2. Domain Model
 
 ### 2.1 Profile

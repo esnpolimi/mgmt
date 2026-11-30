@@ -209,6 +209,9 @@ The subscriber grid supports selecting multiple rows and copying their visible v
 Spreadsheet exports prefix subscriber-controlled values beginning with `=`, `+`, `-`, or `@` to prevent formula execution.
 
 Event subscriptions require an active profile with verified email, for both public forms and authenticated subscriptions.
+Public form login and external subscription entry share the same email format
+check as profile registration. When both capacity and ESNcard eligibility block
+payment, the status API reports the ESNcard reason first.
 
 ### 5.6 Unified Refund UI Flow (Single Icon)
 
@@ -229,7 +232,7 @@ Operational note:
 - in partial errors, successful items stay confirmed and failed items can be retried
 - with current backend logic, "services only" is allowed only if fee is already reimbursed
 - frontend action rendering enables reimburse menu also for service-only events (no fee/deposit), based on presence of configured event services and paid service status on subscription
-- Board members can select a digital SumUp refund using the proposed `GET`/`POST /sumup/refunds/<subscription_id>/` contract. The frontend displays backend-provided amounts and eligibility, confirms the total and original payment method, and warns against retrying an uncertain outcome. This endpoint is not implemented by this frontend change; manual refunds remain unchanged.
+- Board members can select a digital SumUp refund through `GET`/`POST /sumup/refunds/<subscription_id>/`. The frontend displays backend-provided amounts and eligibility, confirms the total and original payment method, and keeps the refund locked when it cannot clear an uncertain local state. Manual refunds remain unchanged.
 
 ### 5.7 WhatsApp Group Link Sharing
 

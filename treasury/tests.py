@@ -174,6 +174,25 @@ class SumUpRefundTests(TreasuryBaseTestCase):
 
 	@patch('treasury.sumup_refunds.requests.post')
 	@patch('treasury.sumup_refunds.requests.get')
+	def test_explicit_rejection_allows_retry_but_server_error_does_not(self, get, post):
+		get.return_value.json.return_value = {
+			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',
+			'amount': 15, 'status': 'SUCCESSFUL',
+		}
+		post.return_value.status_code = 422
+		payload = {'items': ['quota']}
+		self.assertEqual(self.client.post(self.url, payload, format='json').status_code, 409)
+		self.assertFalse(self.client.get(self.url).data['blocked_reason'])
+
+		post.return_value.status_code = 500
+		self.assertEqual(self.client.post(self.url, payload, format='json').status_code, 503)
+		self.assertTrue(self.client.get(self.url).data['blocked_reason'])
+		self.assertEqual(self.client.post(self.url, payload, format='json').status_code, 409)
+		self.assertEqual(post.call_count, 2)
+		self.assertFalse(Transaction.objects.filter(subscription=self.subscription, type='rimborso_quota').exists())
+
+	@patch('treasury.sumup_refunds.requests.post')
+	@patch('treasury.sumup_refunds.requests.get')
 	def test_existing_external_refund_blocks_automatic_refund(self, get, post):
 		get.return_value.json.return_value = {
 			'id': 'sumup-transaction', 'merchant_code': 'dummy', 'currency': 'EUR',

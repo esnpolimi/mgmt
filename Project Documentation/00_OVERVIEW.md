@@ -104,9 +104,17 @@ Security maintenance:
 - treasury reads and exports are restricted to Board users
 - spreadsheet exports neutralize formula-like cell values
 - frontend dependency installation disables npm lifecycle scripts
+- the backend container and test workflow install hash-verified Python packages
+  from `requirements.lock.txt`. Only `docopt` and `mysqlclient` may build from
+  source because Linux wheels are unavailable. After editing `requirements.txt`,
+  regenerate the lock from `backend/` with
+  `uv pip compile --universal --generate-hashes --no-annotate --python-version 3.11 requirements.txt -o requirements.lock.txt`.
+  The source packages use the hash-pinned `setuptools` wheel in
+  `requirements-build.lock.txt`, not a separately resolved build environment.
 - frontend containers grant the unprivileged `node` user ownership of `/app` before installing dependencies
 - frontend container builds copy only the application files required at runtime
-- generated frontend bundles are excluded from SonarQube source analysis
+- generated frontend bundles and Graphify outputs are excluded from SonarQube
+  source analysis; the shared Graphify artifacts remain tracked in Git
 - backend containers run as a non-root `app` user
 - external Bootstrap stylesheets use Subresource Integrity
 - the maintenance SSE endpoint accepts only `GET` requests

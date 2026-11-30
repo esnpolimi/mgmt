@@ -345,25 +345,11 @@ class Event(BaseEntity):
     @property
     def status(self):
         now = timezone.now()
-        if self.subscription_start_date and self.subscription_end_date:
-            if self.subscription_start_date <= now <= self.subscription_end_date:
-                return "open"
-            elif now < self.subscription_start_date:
-                return "not_yet"
-            else:
-                return "closed"
-        elif self.subscription_start_date and not self.subscription_end_date:
-            if now >= self.subscription_start_date:
-                return "open"
-            else:
-                return "not_yet"
-        elif not self.subscription_start_date and self.subscription_end_date:
-            if now <= self.subscription_end_date:
-                return "open"
-            else:
-                return "closed"
-        else:
-            return "open"
+        if self.subscription_start_date and now < self.subscription_start_date:
+            return "not_yet"
+        if self.subscription_end_date and now > self.subscription_end_date:
+            return "closed"
+        return "open"
 
 
 class EventOrganizer(BaseEntity):

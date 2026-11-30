@@ -120,6 +120,18 @@ class LoginLogoutTests(UsersBaseTestCase):
 		self.assertEqual(response.status_code, 200)
 		self.assertIn("refresh_token", response.cookies)
 
+	def test_logout_prefers_current_cookie_over_stale_body_token(self):
+		user = _create_user(_create_profile("user@esnpolimi.it"))
+		stale_refresh = RefreshToken.for_user(user)
+		current_refresh = RefreshToken.for_user(user)
+		self.client.cookies["refresh_token"] = str(current_refresh)
+
+		response = self.client.post("/backend/logout/", {"refresh": str(stale_refresh)})
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
+		self.client.cookies["refresh_token"] = str(current_refresh)
+		self.assertEqual(self.client.post("/backend/api/token/refresh/", {}).status_code, 401)
+
 	def test_refresh_token_missing_cookie(self):
 		"""Refresh token endpoint should reject missing cookie."""
 		response = self.client.post("/backend/api/token/refresh/", {"email": "user@esnpolimi.it"})

@@ -238,7 +238,9 @@ refunds and subscription payment edits. Administrators can inspect the immutable
 SumUp refund record in Django admin. If a timeout or database failure occurs,
 check both SumUp and the treasury ledger; do not retry until an administrator has
 reconciled the outcome. The application does not automatically resolve uncertain
-refunds. Test with a separate SumUp sandbox account before enabling real refunds.
+refunds. A confirmed rejection does not lock the subscription; an unknown
+result (including HTTP 5xx) leaves the refund pending and blocks retries.
+Test with a separate SumUp sandbox account before enabling real refunds.
 
 ### 5.5 SumUp Online Payments
 
