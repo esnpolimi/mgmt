@@ -38,6 +38,39 @@ The same rules are available as the local
 skill-capable agents can load the shared workflow from the repository.
 Changes to these files apply to future sessions after the repository is pulled.
 
+#### Graphify local code graph
+
+[Graphify](https://github.com/Graphify-Labs/graphify) is an optional local
+code-navigation tool. It adds no dependency to Django, React, Docker, or
+production deployment.
+
+Install the CLI in its isolated `uv` environment and register it with VS Code
+Copilot Chat:
+
+```powershell
+uv tool install graphifyy
+graphify vscode install
+```
+
+From the repository root, build or refresh the graph using code-only extraction:
+
+```powershell
+graphify extract . --code-only
+```
+
+Query it with `graphify query "<question>"`, `graphify path "<A>" "<B>"`, or
+`graphify explain "<concept>"`. Code-only extraction parses source locally and
+does not send documentation to a model. Do not use the full `/graphify` pipeline
+unless documentation and other non-code files are intentionally in scope.
+
+Share `graphify-out/graph.json`, `graphify-out/GRAPH_REPORT.md`, and
+`graphify-out/graph.html` in Git so the team can query and browse the same graph.
+After structural code changes, rebuild with `graphify extract . --code-only` and
+`graphify cluster-only . --no-label`, then include updated outputs in the PR.
+Only the regenerable cache, manifest, and machine-specific Graphify metadata are ignored.
+The root [`.graphifyignore`](../../.graphifyignore) excludes local deployment
+configuration, credentials, and logs from scans; review it before adding paths.
+
 The GitHub Actions backend test workflow runs on every pull request targeting
 the project's integration branches (`development`, `staging`, or `main`),
 independently of the source branch. It also runs on every push to `development`.
