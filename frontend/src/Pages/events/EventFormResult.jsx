@@ -53,9 +53,9 @@ export default function EventFormResult() {
     const showPayButton = paymentRequired && subscriptionId && !paid && !paymentError && !paymentBlocked;
 
     return (
-        <Container maxWidth="sm">
-            <Box sx={{mt:4, display:'flex', flexDirection:'column', alignItems:'center', textAlign:'center', p:3, gap:2}}>
-                <Typography variant="h4" gutterBottom>Event Subscription</Typography>
+        <Container component="main" maxWidth="sm">
+            <Box sx={{mt: {xs: 2, sm: 4}, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', p: {xs: 1, sm: 3}, gap: 2}}>
+                <Typography variant="h4" component="h1" gutterBottom>Event Subscription</Typography>
                 {bannerMessage && !paymentError && (
                     <Alert
                         sx={{width:'100%', alignItems:'center', justifyContent:'center'}}

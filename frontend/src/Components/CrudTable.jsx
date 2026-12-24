@@ -86,7 +86,7 @@ export default function CrudTable({cols, initialData, title, onSave, onDelete, o
         renderTopToolbarCustomActions:
             ({table}) => {
                 return (
-                    <Box sx={{display: 'flex', alignItems: 'center', width: '100%'}}>
+                    <Box sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, width: '100%'}}>
                         <Box sx={{ml: 1}}>
                             <h3>{title}</h3>
                             <h5>{editText}</h5>

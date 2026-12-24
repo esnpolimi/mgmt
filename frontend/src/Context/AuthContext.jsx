@@ -5,41 +5,49 @@ import * as Sentry from "@sentry/react";
 
 const AuthContext = createContext(null);
 
+function decodeAccessToken(token) {
+    if (typeof token !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) {
+        throw new Error('Formato del token di sessione non valido.');
+    }
+    const claims = jwtDecode(token);
+    if (claims?.token_type !== 'access' || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) {
+        throw new Error('Token di sessione non valido o scaduto.');
+    }
+    return claims;
+}
+
+function getSessionUser(accessToken) {
+    const {user, user_id: email} = decodeAccessToken(accessToken);
+    if (typeof email !== 'string' || user?.profile?.email !== email ||
+        !Array.isArray(user.groups) || !user.groups.every(group => typeof group === 'string') ||
+        !Array.isArray(user.permissions) || !user.permissions.every(permission => typeof permission === 'string')) {
+        throw new Error('Identità del token di sessione non valida.');
+    }
+    return user;
+}
+
 export const AuthProvider = ({children}) => {
     const refreshTimer = useRef(null);
-    const [accessToken, setAccessToken] = useState(localStorage.getItem("accessToken"));
-    const [refreshToken, setRefreshToken] = useState(localStorage.getItem("refreshToken")); // NEW
-    const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user") || "null"));
+    const [accessToken, setAccessToken] = useState(null);
+    const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    const parseUserFromToken = (token) => {
-        try {
-            const {user} = jwtDecode(token);
-            return user;
-        } catch (e) {
-            Sentry.captureException(e);
-            console.error("Invalid JWT token", e);
-            return null;
-        }
-    };
+    useEffect(() => { // tag every frontend Sentry event with the user, searchable by email
+        const email = user?.profile?.email;
+        Sentry.setUser(email ? {id: email, email} : null);
+    }, [user]);
 
     const login = (email, password) => {
         return new Promise((resolve) => {
-            fetchCustom("POST", "/login/", {
+            void fetchCustom("POST", "/login/", {
                 body: {email, password},
                 auth: false,
                 onSuccess: (results) => {
-                    const user = parseUserFromToken(results.access);
-                    console.log("Login successful");
-                    setAccessToken(results.access) // Fetch access token
-                    setRefreshToken(results.refresh); // NEW
-                    // Fetch user data
-                    //console.log("Decoded access token:", user);
-                    setUser(user);
-                    // Store data in localStorage
+                    const user = getSessionUser(results.access);
                     localStorage.setItem("accessToken", results.access);
-                    localStorage.setItem("refreshToken", results.refresh); // NEW
-                    localStorage.setItem("user", JSON.stringify(user));
+                    setAccessToken(results.access);
+                    setUser(user);
+                    console.log("Login successful");
                     resolve(true);
                 },
                 onError: (responseOrError) => defaultErrorHandler(responseOrError, (msgObj) => resolve(msgObj.message)),
@@ -56,56 +64,44 @@ export const AuthProvider = ({children}) => {
             refreshTimer.current = null;
         }
 
-        let isRefreshExpired = false;
-        if (refreshToken) {
-            try {
-                const {exp} = jwtDecode(refreshToken);
-                const now = Math.floor(Date.now() / 1000);
-                if (exp < now) {
-                    console.log("Refresh token expired)");
-                    isRefreshExpired = true;
-                }
-            } catch (e) {
-                Sentry.captureException(e);
-                isRefreshExpired = true;
-            }
-        }
-        if (!skipApiCall && refreshToken && !isRefreshExpired) {
-            fetchCustom("POST", "/logout/", {
+        if (!skipApiCall) {
+            void fetchCustom("POST", "/logout/", {
                 auth: false,
-                body: {refresh: refreshToken} // Send refresh token for blacklisting
+                onError: error => defaultErrorHandler(error, ({message}) => console.error("Logout failed", message)),
             });
         }
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
         localStorage.removeItem("user");
         setAccessToken(null);
-        setRefreshToken(null);
         setUser(null);
         console.log("Logged out successfully");
-    }, [refreshToken]);
+    }, []);
 
 
     const refreshAccessToken = useCallback(() => {
-        if (accessToken && refreshToken) {
-            const email = user?.profile?.email;
-            fetchCustom("POST", "/api/token/refresh/", {
-                body: {email, refresh: refreshToken}, // Send refresh token
+        if (accessToken) {
+            void fetchCustom("POST", "/api/token/refresh/", {
                 auth: false,
                 onSuccess: (results) => {
-                    const user = parseUserFromToken(results.access);
-                    setAccessToken(results.access);
-                    setRefreshToken(results.refresh);
+                    if (localStorage.getItem("accessToken") !== accessToken) return;
+                    const user = getSessionUser(results.access);
                     localStorage.setItem("accessToken", results.access);
-                    if (results.refresh) localStorage.setItem("refreshToken", results.refresh); // NEW
-                    localStorage.setItem("user", JSON.stringify(user));
+                    setAccessToken(results.access);
+                    setUser(user);
                 },
-                onError: () => {
-                    logout();
+                onError: (error) => {
+                    if (localStorage.getItem("accessToken") !== accessToken) return;
+                    if (error instanceof Error) Sentry.captureException(error);
+                    clearTimeout(refreshTimer.current);
+                    const expiresIn = jwtDecode(accessToken).exp * 1000 - Date.now();
+                    refreshTimer.current = setTimeout(() => {
+                        if (localStorage.getItem("accessToken") === accessToken) logout({skipApiCall: true});
+                    }, Math.max(0, expiresIn));
                 }
             });
         }
-    }, [user, accessToken, refreshToken, logout]);
+    }, [accessToken, logout]);
 
 
     useEffect(() => {
@@ -122,50 +118,25 @@ export const AuthProvider = ({children}) => {
         }
 
         const {exp} = jwtDecode(accessToken);
-        const now = Math.floor(Date.now() / 1000);
-        const refreshTime = (exp - now - 30) * 1000; // Refresh 30s before expiration
-
-        //const expDate = new Date(exp * 1000);
-        //const nowDate = new Date(now * 1000);
-        //console.log(`Token expires at: ${expDate.getHours()}:${expDate.getMinutes()}, current time: ${nowDate.getHours()}:${nowDate.getMinutes()}, refresh time in s: ${refreshTime / 1000}`);
-
-        if (refreshTime <= 0) {
-            console.log("Refresh time is not valid, no timer set");
-            setAccessToken(null);
-            return;
-        }
+        const refreshTime = Math.max(0, (exp - 30) * 1000 - Date.now());
 
         clearRefreshTimer();
 
-        refreshTimer.current = setTimeout(() => {
-            //console.log("Refreshing access token...");
-            refreshAccessToken();
-        }, refreshTime);
-
-        return () => {
-            //console.log("Clearing refresh timer");
-            clearRefreshTimer();
-        };
+        refreshTimer.current = setTimeout(refreshAccessToken, refreshTime);
+        return clearRefreshTimer;
     }, [accessToken, refreshAccessToken]);
 
     useEffect(() => {
         const initializeAuth = () => {
             const storedToken = localStorage.getItem("accessToken");
-            const storedRefresh = localStorage.getItem("refreshToken"); // NEW
-            const storedUser = localStorage.getItem("user");
+            localStorage.removeItem("refreshToken");
+            localStorage.removeItem("user");
 
-            if (storedToken && storedUser) {
+            if (storedToken) {
                 try {
-                    const decodedToken = jwtDecode(storedToken);
-                    const now = Math.floor(Date.now() / 1000);
-
-                    if (decodedToken.exp > now) {
-                        setAccessToken(storedToken);
-                        setRefreshToken(storedRefresh); // NEW
-                        setUser(JSON.parse(storedUser));
-                    } else {
-                        logout({skipApiCall: true}); // token expired
-                    }
+                    const user = getSessionUser(storedToken);
+                    setAccessToken(storedToken);
+                    setUser(user);
                 } catch (e) {
                     Sentry.captureException(e);
                     console.error("Token decode error", e);

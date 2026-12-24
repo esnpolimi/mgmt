@@ -6,23 +6,23 @@ const popupStyle = {
     display: 'flex',
     alignItems: 'center',
     position: 'fixed',
-    right: '20px',
-    top: '20px',
-    backgroundColor: '#f44336',
+    right: '16px',
+    top: '16px',
+    backgroundColor: '#d32f2f',
     color: 'white',
     padding: '12px 15px',
     borderRadius: '6px',
     cursor: 'pointer',
     zIndex: 10000,
     boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-    minWidth: '250px',
-    maxWidth: '350px',
+    minWidth: 'min(250px, calc(100vw - 32px))',
+    maxWidth: 'min(350px, calc(100vw - 32px))',
     fontWeight: 500,
     fontSize: '14px',
     opacity: 0,
 };
 
-const successColor = '#4caf50';
+const successColor = '#2e7d32';
 
 const Popup = ({message, state, duration = 4000}) => {
     const [visible, setVisible] = useState(false);
@@ -84,7 +84,7 @@ const Popup = ({message, state, duration = 4000}) => {
                     <ContentCopyIcon/>
                 </button>
             )}
-            <span>{message}</span>
+            <span style={{wordBreak: 'break-word', overflowWrap: 'anywhere'}}>{message}</span>
         </div>
     );
 

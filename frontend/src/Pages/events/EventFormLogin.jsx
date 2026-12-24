@@ -3,6 +3,7 @@ import {Box, Button, Container, CssBaseline, TextField, Typography, Link, Circul
 import {useNavigate, useParams} from "react-router-dom";
 import {fetchCustom} from "../../api/api";
 import StatusBanner from "../../Components/StatusBanner";
+import {isValidEmail} from "../../utils/isValidEmail";
 import logo from '../../assets/esnpolimi-logo.png';
 import Alert from '@mui/material/Alert';
 
@@ -21,7 +22,7 @@ export default function EventFormLogin() {
 
     useEffect(() => {
         setFetching(true);
-        fetchCustom("GET", `/event/${id}/form/`, {
+        void fetchCustom("GET", `/event/${id}/form/`, {
             auth: false,
             onSuccess: (data) => {
                 setEventData(data);
@@ -33,7 +34,7 @@ export default function EventFormLogin() {
             }
         });
         // Fetch form status for ML/WL capacity
-        fetchCustom("GET", `/event/${id}/formstatus/`, {
+        void fetchCustom("GET", `/event/${id}/formstatus/`, {
             auth: false,
             onSuccess: (data) => {
                 console.log("Form status data:", data);
@@ -45,12 +46,6 @@ export default function EventFormLogin() {
         });
     }, [id]);
 
-    // Email format validator
-    const isValidEmail = (email) => {
-        // Simple regex for email validation
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-    };
-
     // Handler for login/continue
     const handleContinue = () => {
         setStatusMessage(null);
@@ -60,7 +55,7 @@ export default function EventFormLogin() {
             return;
         }
         setIsLoading(true);
-        fetchCustom("POST", "/check_erasmus_email/", {
+        void fetchCustom("POST", "/check_erasmus_email/", {
             body: {email},
             auth: false,
             onSuccess: (data) => {
@@ -117,8 +112,9 @@ export default function EventFormLogin() {
         return (
             <Container component="main" maxWidth="xs">
                 <CssBaseline/>
-                <Box sx={{marginTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-                    <CircularProgress/>
+                <Box role="status" aria-live="polite" sx={{marginTop: {xs: 4, sm: 8}, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1}}>
+                    <CircularProgress aria-label="Loading event form"/>
+                    <Typography variant="body2" color="text.secondary">Loading event details...</Typography>
                 </Box>
             </Container>
         );
@@ -128,10 +124,10 @@ export default function EventFormLogin() {
         return (
             <Container component="main" maxWidth="xs">
                 <CssBaseline/>
-                <Box sx={{marginTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-                    <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', marginBottom: "4px"}}/>
-                    <Paper elevation={3} sx={{p: 3, mt: 2, textAlign: 'center'}}>
-                        <Typography variant="h6" color="error" gutterBottom>
+                <Box sx={{marginTop: {xs: 4, sm: 8}, display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
+                    <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "4px"}}/>
+                    <Paper elevation={3} role="alert" sx={{p: 3, mt: 2, width: '100%', textAlign: 'center'}}>
+                        <Typography variant="h6" component="h1" color="error" gutterBottom>
                             {fetchError}
                         </Typography>
                     </Paper>
@@ -147,14 +143,14 @@ export default function EventFormLogin() {
                 <CssBaseline/>
                 <Box
                     sx={{
-                        marginTop: 8,
+                        marginTop: {xs: 4, sm: 8},
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                     }}>
-                    <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', marginBottom: "4px"}}/>
-                    <Paper elevation={3} sx={{p: 3, mt: 2, textAlign: 'center'}}>
-                        <Typography variant="h5" gutterBottom>
+                    <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "4px"}}/>
+                    <Paper elevation={3} role="status" sx={{p: 3, mt: 2, width: '100%', textAlign: 'center'}}>
+                        <Typography variant="h5" component="h1" gutterBottom>
                             The event is not open for subscriptions
                         </Typography>
                         <Typography variant="body1" sx={{mt: 2}}>
@@ -173,14 +169,14 @@ export default function EventFormLogin() {
                 <CssBaseline/>
                 <Box
                     sx={{
-                        marginTop: 8,
+                        marginTop: {xs: 4, sm: 8},
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                     }}>
-                    <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', marginBottom: "4px"}}/>
-                    <Paper elevation={3} sx={{p: 3, mt: 2, textAlign: 'center'}}>
-                        <Typography variant="h5" gutterBottom>
+                    <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "4px"}}/>
+                    <Paper elevation={3} role="status" sx={{p: 3, mt: 2, width: '100%', textAlign: 'center'}}>
+                        <Typography variant="h5" component="h1" gutterBottom>
                             The event form is not open yet
                         </Typography>
                         <Typography variant="body1" sx={{mt: 2}}>
@@ -202,14 +198,14 @@ export default function EventFormLogin() {
                 <CssBaseline/>
                 <Box
                     sx={{
-                        marginTop: 8,
+                        marginTop: {xs: 4, sm: 8},
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                     }}>
-                    <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', marginBottom: "4px"}}/>
-                    <Paper elevation={3} sx={{p: 3, mt: 2, textAlign: 'center'}}>
-                        <Typography variant="h5" gutterBottom>
+                    <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "4px"}}/>
+                    <Paper elevation={3} role="status" sx={{p: 3, mt: 2, width: '100%', textAlign: 'center'}}>
+                        <Typography variant="h5" component="h1" gutterBottom>
                             The payment account is closed. Please contact support.
                         </Typography>
                     </Paper>
@@ -265,16 +261,17 @@ export default function EventFormLogin() {
             <CssBaseline/>
             <Box
                 sx={{
-                    marginTop: 8,
+                    marginTop: {xs: 4, sm: 8},
+                    mb: 4,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                 }}>
-                <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', marginBottom: "8px"}}/>
-                <Typography variant="h5" gutterBottom align="center">
+                <img src={logo} alt='ESN Polimi Logo' style={{height: '20vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "8px"}}/>
+                <Typography variant="h5" component="h1" gutterBottom align="center">
                     Event Subscription Form
                 </Typography>
-                <Typography variant="h4" gutterBottom align="center" component="div">
+                <Typography variant="h4" gutterBottom align="center" component="h2" sx={{wordBreak: 'break-word'}}>
                     <i>{eventData.name}</i>
                 </Typography>
                 <Box sx={{width: '100%'}}>
@@ -296,6 +293,7 @@ export default function EventFormLogin() {
                         onKeyDown={(e) => e.key === 'Enter' && handleContinue()}
                         error={!!emailError}
                         helperText={emailError}
+                        slotProps={{htmlInput: {'aria-invalid': !!emailError}}}
                     />
                     <Button
                         fullWidth

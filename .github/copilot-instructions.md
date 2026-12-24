@@ -33,3 +33,17 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 
 - After every code change, update the files in the `backend/Project Documentation/` folder so they reflect the implemented updates and stay aligned with the current project version.
 - After every major code change, run the project's test cases to verify that no existing functionality is broken and that the overall system is still working correctly.
+
+## Graphify
+
+Use Graphify as a shared code-navigation aid. Build or refresh the graph with
+`graphify extract . --code-only`, then run `graphify cluster-only . --no-label`; these commands
+extract code locally without sending documentation to a model. Use `graphify query "<question>"`,
+`graphify path "<A>" "<B>"`, or `graphify explain "<concept>"` to explore the shared graph.
+Verify findings against source files, especially before changing behavior.
+
+Do not run the full `/graphify` pipeline in this repository unless the user explicitly asks to
+include documentation or other non-code files; that pipeline may send their contents to an LLM.
+After a structural code change, refresh and include `graphify-out/graph.json`,
+`graphify-out/GRAPH_REPORT.md`, and `graphify-out/graph.html` with the change. The local cache and
+manifest and machine-specific metadata stay untracked.

@@ -4,6 +4,7 @@ import {useNavigate} from "react-router-dom";
 import {useAuth} from "../Context/AuthContext";
 import logo from '../assets/esnpolimi-logo.png';
 import StatusBanner from "../Components/StatusBanner";
+import LegalFooter from "../Components/LegalFooter";
 import {defaultErrorHandler, fetchCustom} from "../api/api";
 
 export default function Login() {
@@ -18,7 +19,7 @@ export default function Login() {
 
     const handleForgotPassword = () => {
         setIsLoading(true);
-        fetchCustom("POST", '/api/forgot-password/', {
+        void fetchCustom("POST", '/api/forgot-password/', {
             body: {email: email},
             auth: false,
             onSuccess: () => {
@@ -61,16 +62,17 @@ export default function Login() {
             <CssBaseline/>
             <Box
                 sx={{
-                    marginTop: 8,
+                    marginTop: {xs: 4, sm: 8},
+                    mb: 4,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                 }}>
-                <img src={logo} alt='ESN Polimi Logo' style={{height: '25vh', marginBottom: "4px"}}/>
-                <Typography variant="h5" gutterBottom align="center">
+                <img src={logo} alt='ESN Polimi Logo' style={{height: '25vh', maxWidth: '100%', objectFit: 'contain', marginBottom: "4px"}}/>
+                <Typography variant="h5" component="h1" gutterBottom align="center">
                     Login al Sistema di Gestione
                 </Typography>
-                <Box>
+                <Box sx={{width: '100%'}}>
                     {!isResetSubmitted && (
                         <TextField
                             margin="normal"
@@ -113,7 +115,7 @@ export default function Login() {
                             )}
                         </Button>
                     )}
-                    <Box sx={{display: 'flex', justifyContent: 'center', width: '100%'}}>
+                    <Box sx={{display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 1.5, width: '100%'}}>
                         <Link
                             component="button"
                             variant="body2"
@@ -129,12 +131,13 @@ export default function Login() {
                             component="button"
                             variant="body2"
                             onClick={() => navigate('/esner_form')}
-                            sx={{textAlign: 'center', marginLeft: 2}}>
+                            sx={{textAlign: 'center'}}>
                             Non hai un account? Registrati
                         </Link>
                     </Box>
                 </Box>
                 {statusMessage && (<StatusBanner message={statusMessage.message} state={statusMessage.state}/>)}
+                <LegalFooter/>
             </Box>
         </Container>
     );

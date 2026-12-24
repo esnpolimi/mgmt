@@ -57,7 +57,7 @@ export default function ContentManager() {
     }, []);
 
     const fetchWaConfig = () => {
-        fetchCustom('GET', '/content/whatsapp-config/', {
+        void fetchCustom('GET', '/content/whatsapp-config/', {
             onSuccess: (data) => {
                 setWaLink(data.whatsapp_link || '');
                 setWaLinkInput(data.whatsapp_link || '');
@@ -69,7 +69,7 @@ export default function ContentManager() {
     const handleSaveWaLink = () => {
         setWaSaving(true);
         const normalizedInput = waLinkInput.trim();
-        fetchCustom('PATCH', '/content/whatsapp-config/', {
+        void fetchCustom('PATCH', '/content/whatsapp-config/', {
             body: { whatsapp_link: normalizedInput },
             onSuccess: (data) => {
                 setWaLink(data.whatsapp_link || '');
@@ -83,7 +83,7 @@ export default function ContentManager() {
 
     const fetchSections = () => {
         setLoading(true);
-        fetchCustom("GET", "/content/sections/active_sections/", {
+        void fetchCustom("GET", "/content/sections/active_sections/", {
             onSuccess: (data) => setSections(data),
             onError: (error) => defaultErrorHandler(error, setPopup),
             onFinally: () => setLoading(false)
@@ -147,7 +147,7 @@ export default function ContentManager() {
             };
         }
 
-        fetchCustom(method, url, {
+        void fetchCustom(method, url, {
             body,
             onSuccess: () => {
                 fetchSections();
@@ -165,7 +165,7 @@ export default function ContentManager() {
     const handleLinkDelete = (linkId) => {
         if (!window.confirm("Sei sicuro di voler eliminare questo link?")) return;
 
-        fetchCustom("DELETE", `/content/links/${linkId}/`, {
+        void fetchCustom("DELETE", `/content/links/${linkId}/`, {
             onSuccess: () => {
                 fetchSections();
                 setPopup({
@@ -198,14 +198,14 @@ export default function ContentManager() {
         // Swap their order values
         Promise.all([
             new Promise((resolve, reject) => {
-                fetchCustom("PATCH", `/content/links/${currentLink.id}/`, {
+                void fetchCustom("PATCH", `/content/links/${currentLink.id}/`, {
                     body: { order: otherLink.order },
                     onSuccess: resolve,
                     onError: reject
                 });
             }),
             new Promise((resolve, reject) => {
-                fetchCustom("PATCH", `/content/links/${otherLink.id}/`, {
+                void fetchCustom("PATCH", `/content/links/${otherLink.id}/`, {
                     body: { order: currentLink.order },
                     onSuccess: resolve,
                     onError: reject
@@ -214,17 +214,17 @@ export default function ContentManager() {
         ]).then(() => {
             fetchSections();
         }).catch((error) => {
-            defaultErrorHandler(error, setPopup);
+            void defaultErrorHandler(error, setPopup);
         });
     };
 
     return (
-        <Box sx={{minHeight: "100vh", background: "#f9f9fb", pb: 4}}>
+        <Box component="main" sx={{minHeight: "100vh", background: "#f9f9fb", pb: 4}}>
             <Sidebar/>
-            <Box sx={{pt: 3, px: 3, maxWidth: 1400, mx: "auto"}}>
-                <Paper elevation={3} sx={{p: 3, mb: 3}}>
+            <Box sx={{pt: 3, px: {xs: 1.5, sm: 3}, maxWidth: 1400, mx: "auto"}}>
+                <Paper elevation={3} sx={{p: {xs: 2, sm: 3}, mb: 3}}>
                     <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2}}>
-                        <Typography variant="h4" sx={{fontWeight: 700}}>
+                        <Typography variant="h4" component="h1" sx={{fontWeight: 700}}>
                             Gestione Contenuti Home Page
                         </Typography>
                     </Box>
@@ -235,7 +235,7 @@ export default function ContentManager() {
                     {sections.map((section) => (
                         <Accordion key={section.id} defaultExpanded sx={{mb: 2}}>
                             <AccordionSummary expandIcon={<ExpandMoreIcon/>}>
-                                <Box sx={{display: "flex", alignItems: "center", width: "100%", gap: 2}}>
+                                <Box sx={{display: "flex", alignItems: "center", flexWrap: "wrap", width: "100%", gap: 2}}>
                                     <Typography variant="h6" sx={{flex: 1}}>
                                         {section.title_display}
                                     </Typography>
@@ -254,7 +254,7 @@ export default function ContentManager() {
                                     Aggiungi Link
                                 </Button>
 
-                                <TableContainer>
+                                <TableContainer sx={{overflowX: 'auto'}}>
                                     <Table size="small">
                                         <TableHead>
                                             <TableRow>
@@ -287,30 +287,36 @@ export default function ContentManager() {
                                                         }}/>
                                                     </TableCell>
                                                     <TableCell align="right">
-                                                        <IconButton
-                                                            size="small"
-                                                            onClick={() => handleMoveLink(section.id, link.id, 'up')}
-                                                            disabled={index === 0}>
-                                                            <ArrowUpwardIcon/>
-                                                        </IconButton>
-                                                        <IconButton
-                                                            size="small"
-                                                            onClick={() => handleMoveLink(section.id, link.id, 'down')}
-                                                            disabled={index === section.links.length - 1}>
-                                                            <ArrowDownwardIcon/>
-                                                        </IconButton>
-                                                        <IconButton
-                                                            size="small"
-                                                            color="primary"
-                                                            onClick={() => openLinkDialog(section.id, link)}>
-                                                            <EditIcon/>
-                                                        </IconButton>
-                                                        <IconButton
-                                                            size="small"
-                                                            color="error"
-                                                            onClick={() => handleLinkDelete(link.id)}>
-                                                            <DeleteIcon/>
-                                                        </IconButton>
+                                                        <Box sx={{display: 'flex', justifyContent: 'flex-end', flexWrap: 'nowrap'}}>
+                                                            <IconButton
+                                                                size="small"
+                                                                aria-label={`Sposta su ${link.name}`}
+                                                                onClick={() => handleMoveLink(section.id, link.id, 'up')}
+                                                                disabled={index === 0}>
+                                                                <ArrowUpwardIcon/>
+                                                            </IconButton>
+                                                            <IconButton
+                                                                size="small"
+                                                                aria-label={`Sposta giù ${link.name}`}
+                                                                onClick={() => handleMoveLink(section.id, link.id, 'down')}
+                                                                disabled={index === section.links.length - 1}>
+                                                                <ArrowDownwardIcon/>
+                                                            </IconButton>
+                                                            <IconButton
+                                                                size="small"
+                                                                color="primary"
+                                                                aria-label={`Modifica ${link.name}`}
+                                                                onClick={() => openLinkDialog(section.id, link)}>
+                                                                <EditIcon/>
+                                                            </IconButton>
+                                                            <IconButton
+                                                                size="small"
+                                                                color="error"
+                                                                aria-label={`Elimina ${link.name}`}
+                                                                onClick={() => handleLinkDelete(link.id)}>
+                                                                <DeleteIcon/>
+                                                            </IconButton>
+                                                        </Box>
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
@@ -323,7 +329,7 @@ export default function ContentManager() {
                 </Paper>
 
                 {/* ── WhatsApp Group Link ── */}
-                <Paper elevation={3} sx={{ p: 3, mb: 3 }}>
+                <Paper elevation={3} sx={{ p: {xs: 2, sm: 3}, mb: 3 }}>
                     <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
                         Link Gruppo WhatsApp
                     </Typography>
@@ -340,7 +346,7 @@ export default function ContentManager() {
                             onChange={(e) => setWaLinkInput(e.target.value)}
                             placeholder="https://chat.whatsapp.com/..."
                             helperText={waLink ? `Link attuale: ${waLink}` : 'Nessun link configurato'}
-                            sx={{ flex: 1, minWidth: 280 }}
+                            sx={{ flex: 1, minWidth: {xs: 0, sm: 280}, width: {xs: '100%', sm: 'auto'} }}
                         />
                         <Button
                             variant="contained"

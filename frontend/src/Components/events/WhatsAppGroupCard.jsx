@@ -3,7 +3,8 @@ import {useTheme} from '@mui/material/styles';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {QRCodeSVG} from 'qrcode.react';
 
-const WHATSAPP_GREEN = '#25D366';
+const WHATSAPP_GREEN = '#0e7a3d';
+const WHATSAPP_GREEN_HOVER = '#0a5e2e';
 
 /**
  * Invite to the event WhatsApp group shown on the subscription result page.
@@ -18,8 +19,8 @@ export default function WhatsAppGroupCard({url}) {
             <CardContent>
                 <Box sx={{display: 'flex', alignItems: 'center', gap: 3, flexDirection: isDesktop ? 'row' : 'column'}}>
                     <Box sx={{flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5}}>
-                        <WhatsAppIcon sx={{fontSize: 40, color: WHATSAPP_GREEN}}/>
-                        <Typography variant="h6">Join the event WhatsApp group</Typography>
+                        <WhatsAppIcon aria-hidden="true" sx={{fontSize: 40, color: WHATSAPP_GREEN}}/>
+                        <Typography variant="h6" component="h2">Join the event WhatsApp group</Typography>
                         <Typography variant="body2" color="text.secondary">
                             Stay updated with last-minute info from the organizers.
                         </Typography>
@@ -29,16 +30,20 @@ export default function WhatsAppGroupCard({url}) {
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            startIcon={<WhatsAppIcon/>}
-                            sx={{bgcolor: WHATSAPP_GREEN, '&:hover': {bgcolor: '#1ebe5b'}}}
+                            startIcon={<WhatsAppIcon aria-hidden="true"/>}
+                            sx={{bgcolor: WHATSAPP_GREEN, color: '#ffffff', '&:hover': {bgcolor: WHATSAPP_GREEN_HOVER}}}
                         >
                             Join the group
                         </Button>
                     </Box>
                     {isDesktop && (
                         <Box sx={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1}}>
-                            <Box sx={{p: 1, bgcolor: '#fff', borderRadius: 1}}>
-                                <QRCodeSVG value={url} size={140}/>
+                            <Box
+                                role="img"
+                                aria-label="QR code to join the event WhatsApp group"
+                                sx={{p: 1, bgcolor: '#fff', borderRadius: 1}}
+                            >
+                                <QRCodeSVG value={url} size={140} aria-hidden="true"/>
                             </Box>
                             <Typography variant="caption" color="text.secondary">Scan with your phone</Typography>
                         </Box>
