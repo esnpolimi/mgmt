@@ -21,6 +21,7 @@ from rest_framework.exceptions import NotFound
 from django.core.paginator import InvalidPage
 
 MSG_INTERNAL_ERROR = 'Errore interno del server.'
+MSG_PROFILE_NOT_FOUND = 'Il profilo non esiste.'
 
 from events.models import Subscription, EventOrganizer
 from events.serializers import SubscriptionSerializer, OrganizedEventSerializer
@@ -263,15 +264,15 @@ def initiate_profile_creation(request):
                     profile.delete()
                     logger.exception(f"User creation failed for profile {profile.email}")
                     sentry_sdk.capture_exception(e)
-                    return Response({"error": f"User creation failed: {str(e)}"}, status=500)
+                    return Response({"error": "User creation failed."}, status=500)
 
         try:
             success_message = _send_verification_email(profile)
         except Exception as e:
             logger.info(f"Email error: {str(e)}")
             sentry_sdk.capture_exception(e)
-            error_message = "Errore nell'invio dell'email: " if is_esner else "Error sending email: "
-            return Response({"error": f"{error_message}{str(e)}"}, status=500)
+            error_message = "Errore nell'invio dell'email." if is_esner else "Error sending email."
+            return Response({"error": error_message}, status=500)
 
         return Response({"message": success_message}, status=201)
     else:
@@ -356,7 +357,7 @@ def manual_verify_profile_email(request, pk):
     try:
         profile = Profile.objects.get(pk=pk)
     except Profile.DoesNotExist:
-        return Response({'error': 'Il profilo non esiste.'}, status=404)
+        return Response({'error': MSG_PROFILE_NOT_FOUND}, status=404)
 
     if profile.enabled and profile.email_is_verified:
         return Response({'message': 'Profilo già attivo e email già verificata.'}, status=200)
@@ -396,7 +397,7 @@ def resend_verification_email(request, pk):
     try:
         profile = Profile.objects.get(pk=pk)
     except Profile.DoesNotExist:
-        return Response({'error': 'Il profilo non esiste.'}, status=404)
+        return Response({'error': MSG_PROFILE_NOT_FOUND}, status=404)
 
     if profile.email_is_verified:
         return Response({'error': 'Email già verificata.'}, status=400)
@@ -529,7 +530,7 @@ def profile_detail(request, pk):
         else:
             return Response({'error': 'Metodo non supportato.'}, status=405)
     except Profile.DoesNotExist:
-        return Response({'error': 'Il profilo non esiste.'}, status=404)
+        return Response({'error': MSG_PROFILE_NOT_FOUND}, status=404)
 # Endpoint to create document
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])

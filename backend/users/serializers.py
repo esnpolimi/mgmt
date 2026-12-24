@@ -74,7 +74,9 @@ class UserReactSerializer(serializers.ModelSerializer):
         """ Get all permissions assigned to the user. """
         user_permissions = obj.user_permissions.values_list('codename', flat=True)
         group_permissions = obj.groups.values_list('permissions__codename', flat=True)
-        permissions = set(user_permissions).union(set(group_permissions))
+        permissions = set(user_permissions).union(
+            permission for permission in group_permissions if permission is not None
+        )
         # Virtual permission: manage_content — implicit for Board, explicit for flagged users.
         if obj.groups.filter(name='Board').exists() or getattr(obj, 'can_manage_content', False):
             permissions.add('manage_content')

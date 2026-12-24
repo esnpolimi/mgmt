@@ -25,6 +25,7 @@ import ProfileSearch from "../ProfileSearch";
 import Popup from "../Popup";
 import EditAnswersModal from "./EditAnswersModal";
 import {COORDINATION_SECTIONS} from "../../utils/coordinationSections";
+import {isValidEmail} from "../../utils/isValidEmail";
 
 export default function SubscriptionModal({
                                               open,
@@ -167,7 +168,7 @@ export default function SubscriptionModal({
         if (!data.profile_id && data.external_name) {
             arr.push({
                 field: 'external_email',
-                value: data.external_email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.external_email),
+                value: isValidEmail(data.external_email),
                 message: "Inserire una email valida"
             });
         }
@@ -211,7 +212,7 @@ export default function SubscriptionModal({
                     profile_name: profileName || ''
                 }));
                 // Fetch profile data to check matricola status
-                fetchCustom("GET", `/profile/${profileId}/`, {
+                void fetchCustom("GET", `/profile/${profileId}/`, {
                     onSuccess: (profileData) => {
                         if (profileData.is_esner) {
                             setMatricolaStatus({ isMissing: false, isExpired: false });
@@ -243,7 +244,7 @@ export default function SubscriptionModal({
     }, [isEdit, subscription, profileId, profileName, event, listId]);
 
     const fetchAccounts = () => {
-        fetchCustom("GET", "/accounts/", {
+        void fetchCustom("GET", "/accounts/", {
             onSuccess: (data) => setAccounts(data),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
         });
@@ -375,7 +376,7 @@ export default function SubscriptionModal({
         setConfirmDialog({open: false, action: null, message: ''});
         setSubmitLoading(true);
         const accountId = data.account_id ? data.account_id : (originalAccountId || null);
-        fetchCustom(isEdit ? "PATCH" : "POST", `/subscription/${isEdit ? data.id + '/' : ''}`, {
+        void fetchCustom(isEdit ? "PATCH" : "POST", `/subscription/${isEdit ? data.id + '/' : ''}`, {
             body: {
                 profile: data.profile_id || null,
                 event: event.id,
@@ -451,7 +452,7 @@ export default function SubscriptionModal({
     const doDelete = () => {
         setConfirmDialog({open: false, action: null, message: ''});
         if (!isEdit || !data.id) return;
-        fetchCustom("DELETE", `/subscription/${data.id}/`, {
+        void fetchCustom("DELETE", `/subscription/${data.id}/`, {
             onSuccess: () => onClose(true, "Eliminazione avvenuta con successo"),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup)
         });
@@ -484,7 +485,7 @@ export default function SubscriptionModal({
                     width: '100%',
                     maxHeight: '90vh',
                     overflowY: 'auto',
-                    paddingRight: 2
+                    paddingRight: {xs: 0.5, sm: 2}
                 }}>
                     {isLoading ? <Loader/> : (<>
                         <Box sx={{display: 'flex', justifyContent: 'flex-end', mb: -2}}>
@@ -637,7 +638,7 @@ export default function SubscriptionModal({
                                             const priceLabel = toAmount(svc.price).toFixed(2);
                                             return (
                                                 <Box key={key} sx={{mb: 1.5}}>
-                                                    <Box sx={{display: 'flex', alignItems: 'center', gap: 1, mb: 0.5}}>
+                                                    <Box sx={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 0.5}}>
                                                         <FormControlLabel
                                                             control={
                                                                 <Checkbox
@@ -686,6 +687,8 @@ export default function SubscriptionModal({
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
+                                            flexWrap: 'wrap',
+                                            gap: 1,
                                             bgcolor: data.status_quota === 'paid' ? '#e3f2fd' : 'inherit',
                                             transition: 'background-color 0.8s',
                                             mb: 0
@@ -723,6 +726,8 @@ export default function SubscriptionModal({
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
+                                            flexWrap: 'wrap',
+                                            gap: 1,
                                             bgcolor: data.status_cauzione === 'paid' ? '#e3f2fd' : 'inherit',
                                             transition: 'background-color 0.8s',
                                             mb: 0
@@ -760,6 +765,8 @@ export default function SubscriptionModal({
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
+                                            flexWrap: 'wrap',
+                                            gap: 1,
                                             bgcolor: data.status_services === 'paid' ? '#e3f2fd' : 'inherit',
                                             transition: 'background-color 0.8s',
                                             mb: 0

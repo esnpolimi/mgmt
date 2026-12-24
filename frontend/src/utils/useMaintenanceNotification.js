@@ -49,7 +49,7 @@ const useMaintenanceNotification = (accessToken) => {
         };
 
         // Check immediately
-        checkStatus();
+        void checkStatus();
 
         // Then poll every 5 minutes
         const intervalId = setInterval(checkStatus, 300000);

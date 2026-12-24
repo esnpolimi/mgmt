@@ -48,7 +48,7 @@ export default function SharedListsSelector({open, onClose, onSelectEvent}) {
         setLoading(true);
         setError('');
 
-        fetchCustom('GET', '/available-for-sharing/', {
+        void fetchCustom('GET', '/available-for-sharing/', {
             auth: true,
             onSuccess: (data) => {
                 setAvailableEvents(data);
@@ -173,17 +173,15 @@ export default function SharedListsSelector({open, onClose, onSelectEvent}) {
                                     Evento: <strong>{selectedEventData.name}</strong>
                                 </Typography>
 
-                                <Box sx={{mb: 2}}>
+                                <Box sx={{display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2}}>
                                     <Chip
                                         label={`${selectedEventData.lists_count} liste totali`}
                                         color="primary"
                                         size="small"
-                                        sx={{mr: 1}}
                                     />
                                     <Chip
                                         label={`${getTotalCapacity(selectedEventData.lists)} posti totali`}
                                         size="small"
-                                        sx={{mr: 1}}
                                     />
                                     <Chip
                                         label={`${getTotalSubscriptions(selectedEventData.lists)} iscrizioni`}
@@ -198,7 +196,7 @@ export default function SharedListsSelector({open, onClose, onSelectEvent}) {
                                         <ListItem key={list.id || index}>
                                             <ListItemText
                                                 primary={
-                                                    <Box display="flex" alignItems="center">
+                                                    <Box display="flex" alignItems="center" flexWrap="wrap" gap={0.5}>
                                                         <Typography variant="body1">
                                                             {list.name}
                                                         </Typography>
@@ -207,7 +205,7 @@ export default function SharedListsSelector({open, onClose, onSelectEvent}) {
                                                                 label="Main"
                                                                 size="small"
                                                                 color="success"
-                                                                sx={{ml: 1, height: 20}}
+                                                                sx={{height: 20}}
                                                             />
                                                         )}
                                                         {list.is_waiting_list && (
@@ -215,7 +213,7 @@ export default function SharedListsSelector({open, onClose, onSelectEvent}) {
                                                                 label="Waiting"
                                                                 size="small"
                                                                 color="warning"
-                                                                sx={{ml: 1, height: 20}}
+                                                                sx={{height: 20}}
                                                             />
                                                         )}
                                                     </Box>

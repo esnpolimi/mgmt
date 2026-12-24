@@ -42,6 +42,10 @@ urlpatterns = [
     # Endpoint to process subscription payment
     path('subscription/<str:pk>/process_payment/', views.subscription_process_payment),
 
+    # Organizer endpoints to send/resend (or regenerate if expired) payment links
+    path('subscription/<str:pk>/send_payment_link/', views.subscription_send_payment_link),
+    path('send-payment-links/', views.send_payment_links),
+
     # Public endpoint resolving the event's current WhatsApp group link (signed token required)
     path('subscription/<str:pk>/whatsapp/', views.subscription_whatsapp_link),
 

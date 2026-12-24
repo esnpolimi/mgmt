@@ -16,6 +16,7 @@ import {
 } from "@mui/icons-material";
 // import HomeRepairServiceIcon from '@mui/icons-material/HomeRepairService';
 import LogoutButton from './LogoutButton';
+import LegalFooter from './LegalFooter';
 import {useAuth} from "../Context/AuthContext";
 import {useSidebar} from "../Context/SidebarContext";
 
@@ -68,35 +69,39 @@ export default function Sidebar() {
     };
 
     const drawer = (
-        <Box sx={{
-            width: 250,
-            display: 'flex',
-            flexDirection: 'column',
-            height: '100%'
-        }}
-             role="presentation"
+        <Box component="nav"
+             aria-label="Menu principale"
+             sx={{
+                 width: 250,
+                 maxWidth: '85vw',
+                 display: 'flex',
+                 flexDirection: 'column',
+                 height: '100%'
+             }}
              onClick={toggleDrawer(false)}
              onKeyDown={toggleDrawer(false)}
              // onMouseLeave={() => toggleDrawer(false)()}
         >
-            <Box sx={{flexGrow: 1}}>
+            <List sx={{flexGrow: 1}}>
                 {menuItems.map((item) => (
                     <React.Fragment key={item.text}>
                         {!item.children ? (
-                            <ListItem component={Link}
-                                      to={item.path}
-                                      key={item.text}
-                                      onClick={handleNavClick}
-                                      onAuxClick={handleNavClick}>
+                            <ListItemButton component={Link}
+                                            to={item.path}
+                                            key={item.text}
+                                            onClick={handleNavClick}
+                                            onAuxClick={handleNavClick}>
                                 <ListItemIcon>{item.icon}</ListItemIcon>
                                 <ListItemText primary={item.text} slotProps={{primary: {style: {color: "black"},}}}/>
-                            </ListItem>
+                            </ListItemButton>
                         ) : (
                             <React.Fragment key={item.text}>
-                                <ListItemButton onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleExpand(item.text);
-                                }}>
+                                <ListItemButton
+                                    aria-expanded={expandedSection === item.text}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleExpand(item.text);
+                                    }}>
                                     <ListItemIcon>{item.icon}</ListItemIcon>
                                     <ListItemText primary={item.text} slotProps={{primary: {style: {color: "black"},}}}/>
                                     {expandedSection === item.text ? <ExpandLess/> : <ExpandMore/>}
@@ -108,15 +113,15 @@ export default function Sidebar() {
                                 >
                                     <List component="div" disablePadding>
                                         {item.children?.map((child) => (
-                                            <ListItem component={Link}
-                                                      to={child.path}
-                                                      key={child.text}
-                                                      onClick={handleNavClick}
-                                                      onAuxClick={handleNavClick}
-                                                      sx={{pl: 4}}>
+                                            <ListItemButton component={Link}
+                                                            to={child.path}
+                                                            key={child.text}
+                                                            onClick={handleNavClick}
+                                                            onAuxClick={handleNavClick}
+                                                            sx={{pl: 4}}>
                                                 <ListItemIcon>{child.icon}</ListItemIcon>
                                                 <ListItemText primary={child.text} slotProps={{primary: {style: {color: "black"}}}}/>
-                                            </ListItem>
+                                            </ListItemButton>
                                         )) || []}
                                     </List>
                                 </Collapse>
@@ -124,54 +129,57 @@ export default function Sidebar() {
                         )}
                     </React.Fragment>
                 ))}
-            </Box>
-            {user && (
-                <Box
-                    sx={{
-                        mt: 'auto',
-                        mb: 2,
-                        ml: 0.5,
-                        mr: 0.5,
-                        px: 2,
-                        py: 1.5,
-                        display: 'flex',
-                        alignItems: 'center',
-                        borderRadius: 2,
-                        background: '#f5f5f5',
-                        boxShadow: 1,
-                        gap: 1,
-                    }}>
-                    <IconButton
-                        onClick={handleProfileOpen}
-                        aria-label="Profile"
+            </List>
+            <Box sx={{mt: 'auto'}}>
+                {user && (
+                    <Box
                         sx={{
-                            background: '#e0e0e0',
+                            mb: 0.5,
+                            ml: 0.5,
                             mr: 0.5,
-                            width: 44,
-                            height: 44,
-                            '&:hover': {background: '#d1c4e9'},
+                            px: 2,
+                            py: 1.5,
+                            display: 'flex',
+                            alignItems: 'center',
+                            borderRadius: 2,
+                            background: '#f5f5f5',
+                            boxShadow: 1,
+                            gap: 1,
                         }}>
-                        <PersonIcon sx={{fontSize: 28}}/>
-                    </IconButton>
-                    <Box sx={{flexGrow: 1, minWidth: 0}}>
-                        <Typography
-                            variant="title"
+                        <IconButton
+                            onClick={handleProfileOpen}
+                            aria-label={`Profilo di ${user.profile.name} ${user.profile.surname || ''}`.trim()}
+                            title="Apri il tuo profilo"
                             sx={{
-                                fontWeight: 600,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis'
+                                background: '#e0e0e0',
+                                mr: 0.5,
+                                width: 44,
+                                height: 44,
+                                '&:hover': {background: '#d1c4e9'},
                             }}>
-                            {
-                                user.profile.name.length > 10
-                                    ? user.profile.name.slice(0, 10) + '...'
-                                    : user.profile.name
-                            }
-                        </Typography>
+                            <PersonIcon sx={{fontSize: 28}}/>
+                        </IconButton>
+                        <Box sx={{flexGrow: 1, minWidth: 0}}>
+                            <Typography
+                                variant="subtitle1"
+                                sx={{
+                                    fontWeight: 600,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis'
+                                }}>
+                                {
+                                    user.profile.name.length > 10
+                                        ? user.profile.name.slice(0, 10) + '...'
+                                        : user.profile.name
+                                }
+                            </Typography>
+                        </Box>
+                        <LogoutButton/>
                     </Box>
-                    <LogoutButton/>
-                </Box>
-            )}
+                )}
+                <LegalFooter compact/>
+            </Box>
         </Box>
     );
 
@@ -179,7 +187,8 @@ export default function Sidebar() {
         <Box sx={{display: "flex"}}>
             <IconButton edge="start"
                         color="inherit"
-                        aria-label="menu"
+                        aria-label="Apri menu di navigazione"
+                        aria-expanded={isDrawerOpen}
                         onClick={toggleDrawer(true)}
                         // onMouseEnter={() => toggleDrawer(true)()}
                         sx={{margin: "10px"}}>

@@ -35,7 +35,7 @@ import Sidebar from "../../Components/Sidebar";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SubscriptionModal from "../../Components/events/SubscriptionModal";
 import EventSelectorModal from "../../Components/profiles/EventSelectorModal";
-import {MRT_Table, useMaterialReactTable} from 'material-react-table';
+import {MRT_Table as MrtTable, useMaterialReactTable} from 'material-react-table';
 import {MRT_Localization_IT} from 'material-react-table/locales/it';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -80,7 +80,7 @@ export default function Profile() {
     const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
     const [subscriptionEvent, setSubscriptionEvent] = useState(null);
     const [eventSelectorModalOpen, setEventSelectorModalOpen] = useState(false);
-    const [subscriptions, setSubscriptions] = useState([]); // For MRT_Table
+    const [subscriptions, setSubscriptions] = useState([]);
     const [organizedEvents, setOrganizedEvents] = useState([]);
     const [showSubscriptions, setShowSubscriptions] = useState(false);
     const [showOrganizedEvents, setShowOrganizedEvents] = useState(false);
@@ -189,7 +189,8 @@ export default function Profile() {
     const isBoardMember = user?.groups?.includes('Board');
     const isProfileOwner = user?.profile?.id === profile?.id;
     const latestESNcard = profile?.latest_esncard || null;
-    const createButtonText = latestESNcard ? (latestESNcard.is_valid ? 'Card Smarrita' : 'Rinnova') : 'Rilascia';
+    let createButtonText = 'Rilascia';
+    if (latestESNcard) createButtonText = latestESNcard.is_valid ? 'Card Smarrita' : 'Rinnova';
     const canViewReimbursements = (isBoardMember || isProfileOwner) && profileType === 'ESNer';
     const canManualVerify =
         isBoardMember &&
@@ -202,7 +203,7 @@ export default function Profile() {
         user?.permissions?.includes('change_profile');
 
     const fetchFinancePerms = (email) => {
-        fetchCustom("GET", `/users/finance-permissions/?email=${encodeURIComponent(email)}`, {
+        void fetchCustom("GET", `/users/finance-permissions/?email=${encodeURIComponent(email)}`, {
                 onSuccess: (data) => setFinancePerms(data),
                 onError: () => setFinancePerms(null),
             }
@@ -216,7 +217,7 @@ export default function Profile() {
 
     const refreshProfileData = () => {
         setLoading(true);
-        fetchCustom("GET", `/profile/${id}/`, {
+        void fetchCustom("GET", `/profile/${id}/`, {
             onSuccess: (data) => {
                 setData(data);
                 setUpdatedData(data);
@@ -239,21 +240,21 @@ export default function Profile() {
     };
 
     const fetchSubscriptions = () => {
-        fetchCustom("GET", `/profile_subscriptions/${id}/`, {
+        void fetchCustom("GET", `/profile_subscriptions/${id}/`, {
             onSuccess: (data) => setSubscriptions(data),
             onError: () => setSubscriptions([]),
         });
     };
 
     const fetchGroups = () => {
-        fetchCustom("GET", "/groups/", {
+        void fetchCustom("GET", "/groups/", {
             onSuccess: (data) => setGroups(data),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
         });
     };
 
     const fetchOrganizedEvents = () => {
-        fetchCustom("GET", `/profile_events/${id}/`, {
+        void fetchCustom("GET", `/profile_events/${id}/`, {
             onSuccess: (data) => setOrganizedEvents(data),
             onError: () => setOrganizedEvents([]),
         });
@@ -261,7 +262,7 @@ export default function Profile() {
 
     const fetchReimbursementRequests = () => {
         setReimbursementsLoading(true);
-        fetchCustom("GET", `/reimbursement_requests/?profile=${id}`, {
+        void fetchCustom("GET", `/reimbursement_requests/?profile=${id}`, {
             onSuccess: (data) => setReimbursementRequests(data?.results || data || []),
             onError: () => setReimbursementRequests([]),
             onFinally: () => setReimbursementsLoading(false)
@@ -322,7 +323,7 @@ export default function Profile() {
 
     const saveESNcard = (row, values) => {
         setSaving(true);
-        fetchCustom("PATCH", `/esncard/${row.id}/`, {
+        void fetchCustom("PATCH", `/esncard/${row.id}/`, {
             body: values,
             onSuccess: () => {
                 setESNcardErrors({});
@@ -389,7 +390,7 @@ export default function Profile() {
 
     const deleteDocument = (row) => {
         setSaving(true);
-        fetchCustom("DELETE", `/document/${row.id}/`, {
+        void fetchCustom("DELETE", `/document/${row.id}/`, {
             onSuccess: () => {
                 setDocumentErrors({});
                 setPopup({message: "Documento eliminato con successo!", state: "success", id: Date.now()});
@@ -404,7 +405,7 @@ export default function Profile() {
     const createDocument = (values) => {
         setSaving(true);
         let val = {...values, profile: profile.id};
-        fetchCustom("POST", '/document/', {
+        void fetchCustom("POST", '/document/', {
             body: val,
             onSuccess: () => {
                 setDocumentErrors({});
@@ -419,7 +420,7 @@ export default function Profile() {
     /* save edited document */
     const saveDocument = (row, values) => {
         setSaving(true);
-        fetchCustom("PATCH", `/document/${row.id}/`, {
+        void fetchCustom("PATCH", `/document/${row.id}/`, {
             body: values,
             onSuccess: () => {
                 setDocumentErrors({});
@@ -489,7 +490,7 @@ export default function Profile() {
         };
         const isCurrentUserProfile = user?.profile?.id === profile?.id;
         const groupChanged = isCurrentUserProfile && updatedData.group !== data.group;
-        fetchCustom("PATCH", `/profile/${profile.id.toString()}/`, {
+        void fetchCustom("PATCH", `/profile/${profile.id.toString()}/`, {
             body,
             onSuccess: () => {
                 if (groupChanged) {
@@ -504,7 +505,7 @@ export default function Profile() {
             },
             onError: (responseOrError) => {
                 setUpdatedData(data);
-                defaultErrorHandler(responseOrError, setPopup);
+                void defaultErrorHandler(responseOrError, setPopup);
                 toggleEdit(false);
             },
             onFinally: () => setSaving(false)
@@ -531,7 +532,7 @@ export default function Profile() {
     const handleManualVerify = () => {
         if (!profile?.id) return;
         setSaving(true);
-        fetchCustom("POST", `/profile/${profile.id}/manual-verify-email/`, {
+        void fetchCustom("POST", `/profile/${profile.id}/manual-verify-email/`, {
             onSuccess: (res) => {
                 setPopup({
                     message: res?.message || "Profilo attivato manualmente.",
@@ -548,7 +549,7 @@ export default function Profile() {
     const handleResendVerification = () => {
         if (!profile?.id) return;
         setSaving(true);
-        fetchCustom("POST", `/profile/${profile.id}/resend-verification-email/`, {
+        void fetchCustom("POST", `/profile/${profile.id}/resend-verification-email/`, {
             onSuccess: (res) => {
                 setPopup({
                     message: res?.message || "Email di verifica reinviata.",
@@ -565,7 +566,7 @@ export default function Profile() {
         if (!profile) return;
         const targetEmail = profile.email;
         const enable = !(financePerms?.can_manage_casse || false); // toggle both together
-        fetchCustom("PATCH", `/users/finance-permissions/?email=${encodeURIComponent(targetEmail)}`, {
+        void fetchCustom("PATCH", `/users/finance-permissions/?email=${encodeURIComponent(targetEmail)}`, {
             body: {
                 can_manage_casse: enable,
                 can_view_casse_import: enable
@@ -586,7 +587,7 @@ export default function Profile() {
         if (!profile) return;
         const targetEmail = profile.email;
         const enable = !(financePerms?.can_manage_content || false);
-        fetchCustom("PATCH", `/users/finance-permissions/?email=${encodeURIComponent(targetEmail)}`, {
+        void fetchCustom("PATCH", `/users/finance-permissions/?email=${encodeURIComponent(targetEmail)}`, {
             body: { can_manage_content: enable },
             onSuccess: (res) => {
                 setFinancePerms(res);
@@ -909,7 +910,7 @@ export default function Profile() {
 
     const confirmDeleteProfile = () => {
         setDeletingProfile(true);
-        fetchCustom("DELETE", `/profile/${profile.id}/`, {
+        void fetchCustom("DELETE", `/profile/${profile.id}/`, {
             onSuccess: () => {
                 navigate(`/profiles/${profileType === 'ESNer' ? 'esners/' : 'erasmus/'}`);
             },
@@ -937,7 +938,7 @@ export default function Profile() {
         }
 
         setRevokingESNcard(true);
-        fetchCustom("DELETE", `/esncard/${latestESNcard.id}/`, {
+        void fetchCustom("DELETE", `/esncard/${latestESNcard.id}/`, {
             onSuccess: (res) => {
                 setPopup({
                     message: res?.message || (res?.refund_transaction_id
@@ -973,46 +974,46 @@ export default function Profile() {
         <Box>
             <Sidebar/>
             {loading ? <Loader/> : (
-                    <Box sx={{mx: '5%'}}>
-                        <Box sx={{display: 'flex', alignItems: 'center', mb: 4}}>
+                    <Box component="main" sx={{mx: {xs: 2, sm: '5%'}}}>
+                        <Box sx={{display: 'flex', alignItems: 'center', mb: {xs: 2, sm: 4}}}>
                             <IconButton
+                                aria-label="Torna alla lista profili"
                                 onClick={() => navigate(`/profiles/${profileType === 'ESNer' ? 'esners/' : 'erasmus/'}`)}
-                                sx={{mr: 2}}>
+                                sx={{mr: {xs: 1, sm: 2}}}>
                                 <ArrowBackIcon/>
                             </IconButton>
-                            <Typography variant="h4">Profilo {profileType}</Typography>
+                            <Typography variant="h4" component="h1">Profilo {profileType}</Typography>
                             <Box sx={{flexGrow: 1}}/>
                             <IconButton onClick={refreshProfileData}
+                                        aria-label="Aggiorna profilo"
                                         title="Aggiorna"
                                         disabled={saving}>
                                 <RefreshIcon/>
                             </IconButton>
                         </Box>
-                        <Card sx={{p: '20px'}}>
+                        <Card sx={{p: {xs: 2, sm: '20px'}}}>
                             <Grid container spacing={2}>
                                 {/* --- Personal Information Section --- */}
-                                <Grid container size={{xs: 12}} alignItems="center">
+                                <Grid container size={{xs: 12}} alignItems="center" spacing={1}>
                                     <Person sx={{color: 'primary.main'}}/>
                                     <Typography variant="h6" sx={{m: 0}}>Informazioni Personali</Typography>
-                                    <Box sx={{ml: 2, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1}}>
+                                    <Box sx={{ml: {xs: 0, sm: 2}, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1}}>
                                         <Typography variant="body2" color="text.secondary">
                                             Data Iscrizione: {dayjs(profile?.created_at).format('DD MMMM YYYY')}
                                         </Typography>
                                         {profile?.email_is_verified ? (
-                                            <Chip 
-                                                sx={{ml: 2}} 
+                                            <Chip
                                                 icon={<CheckCircleIcon />}
-                                                label="Email verificata" 
-                                                color="success" 
+                                                label="Email verificata"
+                                                color="success"
                                                 size="small"
                                             />
                                         ) : (
                                             <Tooltip title="Email non verificata" arrow>
-                                                <Chip 
-                                                    sx={{ml: 2}} 
+                                                <Chip
                                                     icon={<WarningIcon />}
-                                                    label="Email non verificata" 
-                                                    color="error" 
+                                                    label="Email non verificata"
+                                                    color="error"
                                                     size="small"
                                                     variant="outlined"
                                                 />
@@ -1113,7 +1114,7 @@ export default function Profile() {
                                             onChange={handleChange} fullWidth/>
                                     </Grid>
                                 )}
-                                {!shouldHideField('birthdate') && (
+                                { !shouldHideField('birthdate') && (
                                     <Grid size={{xs: 12, md: 3}}>
                                         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale='en-gb'>
                                             <DatePicker
@@ -1122,7 +1123,7 @@ export default function Profile() {
                                                 readOnly={readOnly.birthdate}
                                                 onChange={(date) => handleDateChange('birthdate', date)}
                                                 sx={{backgroundColor: readOnly.birthdate ? 'grey.200' : 'white'}}
-                                                slotProps={{textField: {variant: 'outlined'}}}/>
+                                                slotProps={{textField: {fullWidth: true, variant: 'outlined'}}}/>
                                         </LocalizationProvider>
                                     </Grid>
                                 )}
@@ -1168,7 +1169,7 @@ export default function Profile() {
                                 {/* --- Phone numbers --- */}
                                 {!shouldHideField('phone_prefix') && !shouldHideField('phone_number') && (
                                     <Grid size={{xs: 12}} container spacing={2}>
-                                        <Grid size={{xs: 12, md: 1.5}}>
+                                        <Grid size={{xs: 4, sm: 3, md: 1.5}}>
                                             <FormControl fullWidth required>
                                                 <InputLabel id="phone-prefix-label">{names.phone_prefix}</InputLabel>
                                                 <Select
@@ -1190,7 +1191,7 @@ export default function Profile() {
                                                 </Select>
                                             </FormControl>
                                         </Grid>
-                                        <Grid size={{xs: 12, md: 2.5}}>
+                                        <Grid size={{xs: 8, sm: 9, md: 2.5}}>
                                             {/* Box wraps the TextField and copy button */}
                                             <Box sx={{display: 'flex', alignItems: 'center', gap: 1}}>
                                                 <TextField
@@ -1201,7 +1202,7 @@ export default function Profile() {
                                                     helperText={errors.phone_number[1]}
                                                     onChange={handleChange}
                                                     slotProps={{input: {readOnly: readOnly.phone_number}}}
-                                                    sx={{backgroundColor: readOnly.phone_number ? 'grey.200' : 'white', flexGrow: 1}}
+                                                    sx={{backgroundColor: readOnly.phone_number ? 'grey.200' : 'white', flexGrow: 1, minWidth: 0}}
                                                     fullWidth/>
                                                 <Tooltip title="Copia numero" arrow>
                                                     <IconButton
@@ -1217,7 +1218,7 @@ export default function Profile() {
                                 )}
                                 {!shouldHideField('whatsapp_prefix') && !shouldHideField('whatsapp_number') && (
                                     <Grid size={{xs: 12}} container spacing={2}>
-                                        <Grid size={{xs: 12, md: 1.5}}>
+                                        <Grid size={{xs: 4, sm: 3, md: 1.5}}>
                                             <FormControl fullWidth required>
                                                 <InputLabel
                                                     id="whatsapp-prefix-label">{names.whatsapp_prefix}</InputLabel>
@@ -1240,7 +1241,7 @@ export default function Profile() {
                                                 </Select>
                                             </FormControl>
                                         </Grid>
-                                        <Grid size={{xs: 12, md: 2.5}}>
+                                        <Grid size={{xs: 8, sm: 9, md: 2.5}}>
                                             <Box sx={{display: 'flex', alignItems: 'center', gap: 1}}>
                                                 <TextField
                                                     label={names.whatsapp_number}
@@ -1250,7 +1251,7 @@ export default function Profile() {
                                                     helperText={errors.whatsapp_number[1]}
                                                     onChange={handleChange}
                                                     slotProps={{input: {readOnly: readOnly.whatsapp_number}}}
-                                                    sx={{backgroundColor: readOnly.whatsapp_number ? 'grey.200' : 'white', flexGrow: 1}}
+                                                    sx={{backgroundColor: readOnly.whatsapp_number ? 'grey.200' : 'white', flexGrow: 1, minWidth: 0}}
                                                     fullWidth/>
                                                 <Tooltip title="Copia numero" arrow>
                                                     <IconButton
@@ -1356,6 +1357,7 @@ export default function Profile() {
                                                 }}
                                                 slotProps={{
                                                     textField: {
+                                                        fullWidth: true,
                                                         variant: 'outlined',
                                                         error: profileType === 'Erasmus' && isMatricolaExpired(),
                                                         helperText: profileType === 'Erasmus' && isMatricolaExpired() ? 'Matricola scaduta' : ''
@@ -1366,8 +1368,8 @@ export default function Profile() {
                                 )}
                                 {!shouldHideField('group') && (
                                     <Grid container alignItems="center" spacing={1} sx={{width: '100%', mt: 2}}>
-                                        <Group sx={{color: 'primary.main', mr: 1}}/>
-                                        <Grid size={{xs: 12, md: 2}}>
+                                        <Grid size={{xs: 12, sm: 6, md: 3}} sx={{display: 'flex', alignItems: 'center', gap: 1}}>
+                                            <Group sx={{color: 'primary.main', flexShrink: 0}}/>
                                             <FormControl fullWidth required>
                                                 <InputLabel id="group-label">{names.group}</InputLabel>
                                                 <Select
@@ -1393,13 +1395,13 @@ export default function Profile() {
                                 )}
                             </Grid>
                         </Card>
-                        <Card sx={{p: 1, mt: 2, minHeight: '80px', display: 'flex', alignItems: 'center'}}>
-                            <Toolbar sx={{justifyContent: 'space-between', width: '100%', p: 0}}>
+                        <Card sx={{p: {xs: 1.5, sm: 2}, mt: 2, minHeight: '80px', display: 'flex', alignItems: 'center'}}>
+                            <Toolbar sx={{justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5, width: '100%', p: 0, minHeight: {xs: 'auto', sm: 64}}}>
                                 <Box sx={{display: 'flex', alignItems: 'center'}}>
                                     <EditIcon sx={{color: 'primary.main', mr: 2}}/>
                                     <Typography variant="h6">Azioni</Typography>
                                 </Box>
-                                <Box sx={{display: 'flex', gap: 1}}>
+                                <Box sx={{display: 'flex', gap: 1, flexWrap: 'wrap', width: {xs: '100%', sm: 'auto'}}}>
                                     <Button variant="contained" color="primary" onClick={handleIscriviAdEvento}>
                                         Iscrivi ad Evento
                                     </Button>
@@ -1533,8 +1535,8 @@ export default function Profile() {
                             </Grid>
                             <Grid size={{xs: 12, md: 6}}>
                                 <Card sx={{p: 2}}>
-                                    <Box sx={{display: 'flex', alignItems: 'center', mb: 2}}>
-                                        <CreditCardIcon sx={{color: 'primary.main', mr: 2}}/>
+                                    <Box sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2}}>
+                                        <CreditCardIcon sx={{color: 'primary.main', mr: 1}}/>
                                         <Typography variant="h5" sx={{flexGrow: 1}}>ESNcards</Typography>
                                         {isBoardMember && (
                                             <Tooltip
@@ -1594,8 +1596,8 @@ export default function Profile() {
                                         </IconButton>
                                     </Box>
                                     <Collapse in={showSubscriptions} timeout="auto" unmountOnExit>
-                                        <Box sx={{mt: 1}}>
-                                            <MRT_Table table={subscriptionsTable}/>
+                                        <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
+                                            <MrtTable table={subscriptionsTable}/>
                                         </Box>
                                     </Collapse>
                                 </Card>
@@ -1629,8 +1631,8 @@ export default function Profile() {
                                                 </IconButton>
                                             </Box>
                                             <Collapse in={showOrganizedEvents} timeout="auto" unmountOnExit>
-                                                <Box sx={{mt: 1}}>
-                                                    <MRT_Table table={organizedEventsTable}/>
+                                                <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
+                                                    <MrtTable table={organizedEventsTable}/>
                                                 </Box>
                                             </Collapse>
                                         </Card>
@@ -1657,8 +1659,8 @@ export default function Profile() {
                                             </IconButton>
                                         </Box>
                                         <Collapse in={showReimbursements} timeout="auto" unmountOnExit>
-                                            <Box sx={{mt: 1}}>
-                                                {reimbursementsLoading ? <Loader/> : <MRT_Table table={reimbursementsTable}/>}
+                                            <Box sx={{mt: 1, width: '100%', overflowX: 'auto'}}>
+                                                {reimbursementsLoading ? <Loader/> : <MrtTable table={reimbursementsTable}/>}
                                             </Box>
                                         </Collapse>
                                     </Card>

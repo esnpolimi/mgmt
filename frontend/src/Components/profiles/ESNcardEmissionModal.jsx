@@ -31,16 +31,16 @@ export default function ESNcardEmissionModal({open, profile, onClose}) {
 
     useEffect(() => {
         setLoading(true);
-        fetchCustom("GET", "/accounts/", {
+        void fetchCustom("GET", "/accounts/", {
             onSuccess: (data) => setAccounts(data),
             onError: (err) => defaultErrorHandler(err, setPopup),
         }).then(() => {
-            fetchCustom("GET", '/esncard_fees/', {
+            void fetchCustom("GET", '/esncard_fees/', {
                 onSuccess: (json) => {
                     if (profile.latest_esncard && profile.latest_esncard?.is_valid)
-                        setAmount(parseFloat(json.esncard_lost_fee.replace('€', '')));
+                        setAmount(Number.parseFloat(json.esncard_lost_fee.replace('€', '')));
                     else
-                        setAmount(parseFloat(json.esncard_release_fee.replace('€', '')));
+                        setAmount(Number.parseFloat(json.esncard_release_fee.replace('€', '')));
                 },
                 onError: (err) => defaultErrorHandler(err, setPopup),
                 onFinally: () => setLoading(false)
@@ -78,7 +78,7 @@ export default function ESNcardEmissionModal({open, profile, onClose}) {
 
     const doSubmit = () => {
         setConfirmDialog({open: false, action: null, message: ''});
-        fetchCustom("POST", '/esncard_emission/', {
+        void fetchCustom("POST", '/esncard_emission/', {
             body: {
                 profile_id: profile.id,
                 account_id: data.account_id,

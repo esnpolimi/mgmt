@@ -22,7 +22,7 @@ export default function EventSelectorModal({open, onSelect, onClose}) {
             setSelectedListId("");
             setEventDetails(null);
             setError(null);
-            fetchCustom("GET", "/events/?status=open", {
+            void fetchCustom("GET", "/events/?status=open", {
                 onSuccess: (data) => setEvents(data.results || []),
                 onError: (err) => defaultErrorHandler(err, setError),
                 onFinally: () => setLoading(false)
@@ -36,7 +36,7 @@ export default function EventSelectorModal({open, onSelect, onClose}) {
             setEventLoading(true);
             setEventDetails(null);
             setSelectedListId("");
-            fetchCustom("GET", `/event/${selectedEventId}/`, {
+            void fetchCustom("GET", `/event/${selectedEventId}/`, {
                 onSuccess: (json) => setEventDetails(json),
                 onError: (err) => defaultErrorHandler(err, setError),
                 onFinally: () => setEventLoading(false)

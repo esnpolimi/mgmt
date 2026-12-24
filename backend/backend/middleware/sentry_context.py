@@ -87,7 +87,7 @@ class SentryRequestContextMiddleware:
         self._report_response(request, response, user)
         return response
 
-    def process_view(self, request, view_func, view_args, view_kwargs):
+    def process_view(self, _request, view_func, _view_args, view_kwargs):
         """Tag the Sentry scope with the app module and URL ids (event_id, pk, ...) being acted on."""
         try:
             sentry_sdk.set_tag('view_module', view_func.__module__)

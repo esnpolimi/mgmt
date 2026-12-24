@@ -14,6 +14,10 @@ Responsibilities:
 - payment-state synchronization with treasury
 - organizer utilities (move, waivers, shared lists)
 
+If an event cannot be loaded, the event page displays the request error and a
+link back to the event list instead of rendering missing event data. A failed
+event refresh displays the request error and keeps the current event page open.
+
 ## 2. Domain Model
 
 ### 2.1 Event
@@ -176,6 +180,14 @@ Transaction sync goes through `_upsert_transaction` in `backend/events/views.py`
 6. idempotent transaction creation
 7. subscription state alignment
 
+When a pending or stale checkout is replaced, SumUp must confirm its deactivation
+before a new checkout is created. Replaced checkout IDs are retained in
+`additional_data['superseded_sumup_checkout_ids']` so late webhooks can still be
+matched to the subscription. A failed deactivation leaves the current checkout in
+place and prevents creating a replacement. Checkout creation recalculates the
+unpaid amount while holding the subscription lock, serializing it with payment
+edits.
+
 ### 5.4 ESNcard Gate for Online Payment
 
 For events that are not open to external participants, users can submit the event form with an expired or absent ESNcard. When online payment starts, payment status and payment confirmation verify the latest ESNcard. Invalid cards block payment and show an explanatory renewal message.
@@ -207,6 +219,9 @@ The subscriber grid supports selecting multiple rows and copying their visible v
 Spreadsheet exports prefix subscriber-controlled values beginning with `=`, `+`, `-`, or `@` to prevent formula execution.
 
 Event subscriptions require an active profile with verified email, for both public forms and authenticated subscriptions.
+Public form login and external subscription entry share the same email format
+check as profile registration. When both capacity and ESNcard eligibility block
+payment, the status API reports the ESNcard reason first.
 
 ### 5.6 Unified Refund UI Flow (Single Icon)
 
@@ -217,7 +232,7 @@ Behavior:
 1. open menu/modal with reimbursable-item selection
 2. available items: fee, additional services, deposit
 3. checkbox disabled when item is already reimbursed or not paid
-4. icon disabled when no item is reimbursable
+4. icon disabled when no item is reimbursable, except for Board members who can open the SumUp flow
 5. submit uses frontend orchestration across existing endpoints
 6. partial outcomes are managed per item (OK/Error)
 
@@ -227,6 +242,7 @@ Operational note:
 - in partial errors, successful items stay confirmed and failed items can be retried
 - with current backend logic, "services only" is allowed only if fee is already reimbursed
 - frontend action rendering enables reimburse menu also for service-only events (no fee/deposit), based on presence of configured event services and paid service status on subscription
+- Board members can select a digital SumUp refund through `GET`/`POST /sumup/refunds/<subscription_id>/`. The frontend displays backend-provided amounts and eligibility, confirms the total and original payment method, and keeps the refund locked when it cannot clear an uncertain local state. Manual refunds remain unchanged.
 
 ### 5.7 WhatsApp Group Link Sharing
 
@@ -263,7 +279,7 @@ Not delivered: subscriptions without a recipient email (`_subscription_recipient
 
 Frontend pieces:
 
-- `frontend/src/Pages/events/EventWhatsApp.jsx` (route `/event/:id/whatsapp`): calls the resolve endpoint and redirects with `window.location.replace`
+- `frontend/src/Pages/events/EventWhatsApp.jsx` (route `/event/:id/whatsapp`): calls the resolve endpoint and redirects with `window.location.replace`; the target is rebuilt as the constant `https://chat.whatsapp.com/` prefix plus the validated invite path (`[A-Za-z0-9_-]` segments, query/fragment dropped), so any other link shows the "not available" message instead of redirecting
 - `frontend/src/Components/events/WhatsAppGroupCard.jsx`: button + QR code (desktop only) built with `qrcode.react`
 - `EventForm` -> `EventFormResult` -> `EventPayment` pass `accessToken` through router state; `EventPayment` also reads `t` from the query string and, after the SumUp widget reports paid, re-calls `process_payment` with `t` to get list placement and the link
 

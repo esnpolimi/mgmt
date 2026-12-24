@@ -45,6 +45,31 @@ Both Django environment variables explicitly select production settings.
 The command copies logs without deleting them. Each execution creates a
 timestamped Drive file, so reruns preserve every archive attempt.
 
+##### Anonymize imported local database (GDPR compliance for local testing)
+After importing a production dump into your local MariaDB/MySQL server, run:
+
+```bash
+python manage.py anonymize_db
+```
+
+Or inside Docker:
+
+```bash
+docker compose -f local.yml exec backend python manage.py anonymize_db
+```
+
+Useful options:
+- `--dry-run`: executes inside a transaction and rolls back all changes.
+- `--password <pwd>`: sets the password for all `User` accounts (default: `TestPassword123!`).
+- `--yes` / `--no-input`: skips the interactive confirmation prompt.
+- `--seed <int>`: sets the deterministic random seed (default: `42`).
+
+What it does:
+- Replaces names, surnames, emails (`@esnpolimi.it` kept for ESNers/Users so login still works, `@example.test` for Erasmus), birthdates, phone/WhatsApp numbers, domiciles, person codes, matricola numbers, document numbers, and ESNcard numbers.
+- Scrubs free-text PII in subscriptions (`notes`, `form_notes`, `form_data`, `additional_data`, `external_*`, SumUp IDs), transactions (`description`, `receipt_link`), reimbursements (`description`, `receipt_link`), wishlist submissions, and WhatsApp group invite links while keeping schemas, choices, permissions, groups, and account balances usable for testing.
+- Clears active sessions, admin log entries, JWT outstanding/blacklisted tokens, and OIDC tokens/consents.
+- Resets all `User` passwords to the configured dev password and prints sample login emails per role.
+
 ##### Secret bundle export
 
 The exporter is tracked at the repository root and is available in a normal

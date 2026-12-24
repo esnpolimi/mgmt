@@ -135,7 +135,7 @@ def log_in(request):
     return Response(serializer.errors, status=400)
 @api_view(['POST'])
 def log_out(request):
-    refresh_token = request.data.get("refresh")
+    refresh_token = request.COOKIES.get('refresh_token') or request.data.get('refresh')
     if refresh_token:
         try:
             token = RefreshToken(refresh_token)

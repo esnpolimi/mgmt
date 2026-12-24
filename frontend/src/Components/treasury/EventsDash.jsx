@@ -22,13 +22,13 @@ export default function EventsDash({pageSize = 3}) {
         const params = new URLSearchParams();
         params.append('page', page + 1);
         params.append('page_size', pageSize);
-        fetchCustom('GET', `/events/?${params.toString()}`, {
+        void fetchCustom('GET', `/events/?${params.toString()}`, {
             onSuccess: (res) => {
                 setCount(res.count || 0);
                 setData(res.results || []);
             },
             onError: (e) => {
-                defaultErrorHandler(e, setPopup);
+                void defaultErrorHandler(e, setPopup);
                 setData([]);
             },
             onFinally: () => setLoading(false)
@@ -71,43 +71,45 @@ export default function EventsDash({pageSize = 3}) {
                         <Box key={ev.id}
                              sx={{
                                  display: 'flex',
-                                 alignItems: 'center',
-                                 p: 1,
+                                 alignItems: {xs: 'flex-start', sm: 'center'},
+                                 flexDirection: {xs: 'column', sm: 'row'},
+                                 flexWrap: 'wrap',
+                                 gap: 1,
+                                 p: 1.5,
                                  border: '1px solid #eee',
                                  borderRadius: 1,
                                  bgcolor: '#fafafa'
                              }}>
-                            <Box sx={{flexGrow: 1, minWidth: 0}}>
-                                <Typography variant="subtitle1" noWrap>
+                            <Box sx={{flexGrow: 1, minWidth: 0, width: {xs: '100%', sm: 'auto'}}}>
+                                <Typography variant="subtitle1" sx={{wordBreak: 'break-word'}}>
                                     <b>{ev.name}</b> <i>({new Date(ev.date).toLocaleDateString('it-IT')})</i>
                                 </Typography>
                             </Box>
-                            {ev.is_a_bando &&
+                            <Box sx={{display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center'}}>
+                                {ev.is_a_bando &&
+                                    <Chip
+                                        label="Evento a Bando"
+                                        color="success"
+                                        size="small"
+                                    />
+                                }
                                 <Chip
-                                    label="Evento a Bando"
-                                    color="success"
+                                    label={ev.status === 'open' ? 'Iscrizioni Aperte' :
+                                        ev.status === 'not_yet' ? 'Non Aperte' : 'Chiuse'}
+                                    color={ev.status === 'open' ? 'success' : ev.status === 'not_yet' ? 'warning' : 'default'}
                                     size="small"
-                                    sx={{mr: 1}}
                                 />
-                            }
-                            <Chip
-                                label={ev.status === 'open' ? 'Iscrizioni Aperte' :
-                                    ev.status === 'not_yet' ? 'Non Aperte' : 'Chiuse'}
-                                color={ev.status === 'open' ? 'success' : ev.status === 'not_yet' ? 'warning' : 'default'}
-                                size="small"
-                                sx={{mr: 1}}
-                            />
-                            <Chip
-                                label={ev.is_refa_done ? 'Refa fatto' : 'Refa da fare'}
-                                color={ev.is_refa_done? 'success' : 'warning'}
-                                size="small"
-                                sx={{mr: 1}}
-                            />
+                                <Chip
+                                    label={ev.is_refa_done ? 'Refa fatto' : 'Refa da fare'}
+                                    color={ev.is_refa_done? 'success' : 'warning'}
+                                    size="small"
+                                />
+                            </Box>
                             <Button
                                 size="small"
                                 variant="outlined"
                                 onClick={() => navigate(`/treasury/transactions_list/${ev.id}/`)}
-                                sx={{ml: 2}}
+                                sx={{ml: {xs: 0, sm: 'auto'}}}
                             >
                                 Movimenti
                             </Button>

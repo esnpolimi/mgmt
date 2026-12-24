@@ -45,7 +45,7 @@ export default function TransactionModal({open, onClose, transaction}) {
 
     useEffect(() => {
         setLoading(true);
-        fetchCustom('GET', '/accounts/', {
+        void fetchCustom('GET', '/accounts/', {
             onSuccess: (results) => {
                 setAccounts(results);
                 if (transaction) {
@@ -102,7 +102,7 @@ export default function TransactionModal({open, onClose, transaction}) {
             newErrors.account = [true, 'Seleziona una Cassa'];
             hasError = true;
         } else newErrors.account = [false, ''];
-        if (!data.amount || isNaN(Number(data.amount))) {
+        if (!data.amount || Number.isNaN(Number(data.amount))) {
             newErrors.amount = [true, 'Inserisci un importo valido'];
             hasError = true;
         } else newErrors.amount = [false, ''];
@@ -128,7 +128,7 @@ export default function TransactionModal({open, onClose, transaction}) {
         if (data.created_at) {
             payload.created_at = new Date(data.created_at).toISOString();
         }
-        if (transaction && (amount !== parseFloat(transaction.amount) || data.account !== (transaction.account?.id || transaction.account))) {
+        if (transaction && (amount !== Number.parseFloat(transaction.amount) || data.account !== (transaction.account?.id || transaction.account))) {
             const accName = accounts.find(acc => acc.id === data.account)?.name || '';
             setConfirmDialog({
                 open: true,
@@ -152,7 +152,7 @@ export default function TransactionModal({open, onClose, transaction}) {
             if (removeReceipt) fd.append('remove_receipt', 'true');
             methodBody = fd;
         }
-        fetchCustom('PATCH', `/transaction/${transaction.id}/`, {
+        void fetchCustom('PATCH', `/transaction/${transaction.id}/`, {
             body: methodBody,
             onSuccess: () => onClose(true),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
@@ -180,7 +180,7 @@ export default function TransactionModal({open, onClose, transaction}) {
         setConfirmDialog({open: false, action: null, message: ''});
         setDeleting(true);
         setLoading(true);
-        fetchCustom('DELETE', `/transaction/${transaction.id}/`, {
+        void fetchCustom('DELETE', `/transaction/${transaction.id}/`, {
             onSuccess: () => onClose(true),
             onError: (responseOrError) => defaultErrorHandler(responseOrError, setPopup),
             onFinally: () => {
@@ -203,7 +203,7 @@ export default function TransactionModal({open, onClose, transaction}) {
                     {popup && <Popup key={popup.id} message={popup.message} state={popup.state}/>}
                     <Grid container spacing={2} sx={{mt: 2}}>
                         {['deposit', 'withdrawal'].includes(data.type) ? (
-                            <Grid size={{xs: 12}} sx={{display: 'flex', alignItems: 'center'}}>
+                            <Grid size={{xs: 12}} sx={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1}}>
                                 <Typography variant="subtitle1" gutterBottom sx={{mr: 1}}>
                                     <b>Tipo:</b>
                                 </Typography>
@@ -226,9 +226,11 @@ export default function TransactionModal({open, onClose, transaction}) {
                                 </ToggleButtonGroup>
                             </Grid>
                         ) : (
-                            <Typography variant="subtitle1" gutterBottom>
-                                <b>Tipo:</b> {names.tran_type[data.type] || 'Non specificato'}
-                            </Typography>
+                            <Grid size={{xs: 12}}>
+                                <Typography variant="subtitle1" gutterBottom>
+                                    <b>Tipo:</b> {names.tran_type[data.type] || 'Non specificato'}
+                                </Typography>
+                            </Grid>
                         )}
                         <Grid size={{xs: 12}}>
                             <ProfileSearch

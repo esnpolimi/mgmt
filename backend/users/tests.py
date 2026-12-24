@@ -9,7 +9,7 @@ from django.test import override_settings
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.contrib.auth.tokens import default_token_generator
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework.test import APITestCase
 
 from profiles.models import Profile
@@ -100,6 +100,21 @@ class LoginLogoutTests(UsersBaseTestCase):
 		self.assertIn("refresh", response.data)
 		self.assertIn("refresh_token", response.cookies)
 
+	def test_login_with_empty_group_permissions_returns_string_claims(self):
+		"""An empty group must not add null permission claims to the access token."""
+		profile = _create_profile("user@esnpolimi.it", verified=True, is_esner=True)
+		user = _create_user(profile)
+		user.groups.add(self.group_aspiranti)
+
+		response = self.client.post("/backend/login/", {
+			"email": "user@esnpolimi.it",
+			"password": "SecurePass123!",
+		})
+
+		self.assertEqual(response.status_code, 200)
+		access = AccessToken(response.data["access"])
+		self.assertEqual(access["user"]["permissions"], [])
+
 	def test_login_invalid_password(self):
 		"""Login with wrong password returns 403."""
 		profile = _create_profile("user@esnpolimi.it", verified=True, is_esner=True)
@@ -119,6 +134,18 @@ class LoginLogoutTests(UsersBaseTestCase):
 
 		self.assertEqual(response.status_code, 200)
 		self.assertIn("refresh_token", response.cookies)
+
+	def test_logout_prefers_current_cookie_over_stale_body_token(self):
+		user = _create_user(_create_profile("user@esnpolimi.it"))
+		stale_refresh = RefreshToken.for_user(user)
+		current_refresh = RefreshToken.for_user(user)
+		self.client.cookies["refresh_token"] = str(current_refresh)
+
+		response = self.client.post("/backend/logout/", {"refresh": str(stale_refresh)})
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
+		self.client.cookies["refresh_token"] = str(current_refresh)
+		self.assertEqual(self.client.post("/backend/api/token/refresh/", {}).status_code, 401)
 
 	def test_refresh_token_missing_cookie(self):
 		"""Refresh token endpoint should reject missing cookie."""

@@ -34,7 +34,7 @@ export default function ReimburseQuotaModal({open, onClose, event, subscription}
         setSelectedAccount('');
         setNotes('');
         setIncludeServices(quotaAlreadyReimbursed ? servicesTotal > 0 : false);
-        fetchCustom("GET", "/accounts/", {
+        void fetchCustom("GET", "/accounts/", {
             onSuccess: (results) => setAccounts(results || []),
             onError: (err) => defaultErrorHandler(err, setPopup),
             onFinally: () => setLoading(false)
@@ -65,7 +65,7 @@ export default function ReimburseQuotaModal({open, onClose, event, subscription}
     const doSubmit = () => {
         setConfirmDialog({open: false, action: null, message: ''});
         setSubmitting(true);
-        fetchCustom("POST", "/reimburse_quota/", {
+        void fetchCustom("POST", "/reimburse_quota/", {
             body: {
                 event: event.id,
                 subscription_id: subscription.id,
