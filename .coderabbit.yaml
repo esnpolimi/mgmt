@@ -4,3 +4,15 @@ reviews:
     drafts: true
     base_branches:
       - staging
+  path_filters:
+    - "!**/*.md"
+    - "!graphify-out/**"
+    - "!frontend/build/**"
+    - "!**/requirements*.lock.txt"
+    - "!**/tests.py"
+    - "!**/test_*.py"
+    - "!**/*.test.cjs"
+    - "!.github/**"
+    - "!NOTICE"
+    - "!**/*.properties"
+    - "!**/*.graphifyignore"
