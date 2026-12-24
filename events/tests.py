@@ -2,7 +2,7 @@
 
 import unittest
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
@@ -1222,6 +1222,79 @@ class SumUpWebhookTests(EventsBaseTestCase):
 		self.assertEqual(
 			mock_get.call_args.args[0],
 			"https://api.sumup.com/v0.1/checkouts/chk_1",
+		)
+
+	@patch("events.views.requests.get")
+	@patch("events.views.get_sumup_access_token")
+	def test_sumup_webhook_records_remaining_payment_after_cash_payment(self, mock_token, mock_get):
+		mock_token.return_value = "token"
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {
+			"status": "PAID",
+			"amount": 10.0,
+			"transactions": [{"status": "SUCCESSFUL", "id": "tx_deposit"}],
+		}
+
+		profile = _create_profile("partial-payer@esnpolimi.it")
+		user = _create_user(profile)
+		sumup_account = _create_account("SumUp", user=user)
+		cash_account = _create_account("Cash", user=user)
+		event = _create_event(cost=20, deposit=10)
+		event_list = _create_event_list(event)
+		sub = Subscription.objects.create(
+			profile=profile, event=event, list=event_list, sumup_checkout_id="chk_deposit",
+		)
+		quota = Transaction.objects.create(
+			subscription=sub,
+			account=cash_account,
+			executor=user,
+			type=Transaction.TransactionType.SUBSCRIPTION,
+			amount=20,
+			description="Cash quota",
+		)
+
+		response = self.client.post(
+			"/backend/sumup/webhook/", {"checkout_id": "chk_deposit"}, format="json",
+		)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data["status"], "paid")
+		self.assertEqual(mock_get.call_args.args[0], "https://api.sumup.com/v0.1/checkouts/chk_deposit")
+		quota.refresh_from_db()
+		self.assertEqual(quota.amount, 20)
+		self.assertEqual(quota.account_id, cash_account.pk)
+		self.assertEqual(
+			Transaction.objects.filter(
+				subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION,
+			).count(),
+			1,
+		)
+		deposit = Transaction.objects.get(
+			subscription=sub, type=Transaction.TransactionType.CAUZIONE,
+		)
+		self.assertEqual(deposit.account, sumup_account)
+		self.assertEqual(deposit.amount, 10)
+		self.assertEqual(deposit.sumup_transaction_id, "tx_deposit")
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_transaction_id, "tx_deposit")
+
+		duplicate = self.client.post(
+			"/backend/sumup/webhook/", {"checkout_id": "chk_deposit"}, format="json",
+		)
+
+		self.assertEqual(duplicate.status_code, 200)
+		self.assertEqual(duplicate.data["status"], "paid")
+		self.assertEqual(
+			Transaction.objects.filter(
+				subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION,
+			).count(),
+			1,
+		)
+		self.assertEqual(
+			Transaction.objects.filter(
+				subscription=sub, type=Transaction.TransactionType.CAUZIONE,
+			).count(),
+			1,
 		)
 
 
@@ -3722,6 +3795,82 @@ class ResendPaymentLinkTests(EventsBaseTestCase):
 		self.assertTrue(response.data["new_checkout_created"])
 		mock_create.assert_called_once()
 
+	@patch("events.views._is_payment_blocked_by_full_lists", return_value=False)
+	@patch("events.views.create_sumup_checkout", return_value=("chk_updated_amount", None))
+	def test_checkout_amount_uses_payments_recorded_before_creation_lock(
+		self, mock_create, mock_payment_block,
+	):
+		self.authenticate(self.board_user)
+		cash = _create_account("Cash", user=self.board_user)
+		payer = self._create_valid_payer("checkout-amount-race@uni.it")
+		sub = Subscription.objects.create(profile=payer, event=self.event, list=self.form_list)
+
+		def record_cash_payment(*args, **kwargs):
+			Transaction.objects.create(
+				subscription=sub,
+				account=cash,
+				executor=self.board_user,
+				type=Transaction.TransactionType.CAUZIONE,
+				amount=10,
+				description="Cash deposit",
+			)
+			return False
+
+		mock_payment_block.side_effect = record_cash_payment
+
+		response = self.client.post(
+			f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json",
+		)
+
+		self.assertEqual(response.status_code, 200, response.data)
+		mock_create.assert_called_once()
+		self.assertEqual(mock_create.call_args.args[1], 20)
+
+	@patch("events.views.requests.get")
+	@patch("events.views.requests.delete")
+	@patch("events.views._is_payment_blocked_by_full_lists", return_value=False)
+	@patch("events.views.create_sumup_checkout", return_value=("chk_updated_pending_amount", None))
+	def test_pending_checkout_is_replaced_when_payment_changes_during_resend(
+		self, mock_create, mock_payment_block, mock_delete, mock_get,
+	):
+		self.authenticate(self.board_user)
+		cash = _create_account("Cash", user=self.board_user)
+		payer = self._create_valid_payer("pending-checkout-amount-race@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_old_30",
+		)
+
+		def record_cash_payment(*args, **kwargs):
+			Transaction.objects.create(
+				subscription=sub,
+				account=cash,
+				executor=self.board_user,
+				type=Transaction.TransactionType.CAUZIONE,
+				amount=10,
+				description="Cash deposit",
+			)
+			return False
+
+		mock_payment_block.side_effect = record_cash_payment
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {"status": "PENDING", "amount": 30.0}
+		mock_delete.return_value.status_code = 200
+
+		response = self.client.post(
+			f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json",
+		)
+
+		self.assertEqual(response.status_code, 200, response.data)
+		mock_delete.assert_called_once()
+		mock_create.assert_called_once()
+		self.assertEqual(mock_create.call_args.args[1], 20)
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_checkout_id, "chk_updated_pending_amount")
+		self.assertEqual(sub.additional_data["superseded_sumup_checkout_ids"], ["chk_old_30"])
+
 	@patch("events.views.requests.delete")
 	@patch("events.views.create_sumup_checkout", return_value=("chk_forced_new", None))
 	@patch("events.views.requests.get")
@@ -3736,6 +3885,7 @@ class ResendPaymentLinkTests(EventsBaseTestCase):
 		)
 		mock_get.return_value.status_code = 200
 		mock_get.return_value.json.return_value = {"status": "PENDING", "amount": 30.0}
+		mock_delete.return_value.status_code = 200
 
 		response = self.client.post(
 			f"/backend/subscription/{sub.pk}/send_payment_link/",
@@ -3748,6 +3898,119 @@ class ResendPaymentLinkTests(EventsBaseTestCase):
 		self.assertEqual(response.data["sumup_checkout_id"], "chk_forced_new")
 		mock_delete.assert_called_once()
 		mock_create.assert_called_once()
+
+	@patch("events.views.get_sumup_access_token", return_value="token")
+	@patch("events.views.requests.delete")
+	@patch("events.views.create_sumup_checkout")
+	@patch("events.views.requests.get")
+	def test_stale_checkout_is_deactivated_and_late_webhook_is_reconciled(
+		self, mock_get, mock_create, mock_delete, _mock_token,
+	):
+		self.authenticate(self.board_user)
+		_create_account("SumUp", user=self.board_user)
+		cash = _create_account("Cash", user=self.board_user)
+		payer = self._create_valid_payer("stale-checkout@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_old_stale",
+		)
+		Transaction.objects.create(
+			subscription=sub,
+			account=cash,
+			executor=self.board_user,
+			type=Transaction.TransactionType.CAUZIONE,
+			amount=10,
+			description="Cash deposit",
+		)
+
+		inspection = Mock(status_code=200)
+		inspection.json.return_value = {"status": "PENDING", "amount": 30.0}
+		late_payment = Mock(status_code=200)
+		late_payment.json.return_value = {
+			"status": "PAID",
+			"transactions": [{"status": "SUCCESSFUL", "id": "tx_old_checkout"}],
+		}
+		mock_get.side_effect = [inspection, late_payment]
+		call_order = []
+
+		def deactivate(*args, **kwargs):
+			call_order.append("deactivate")
+			return Mock(status_code=200)
+
+		def create(*args, **kwargs):
+			call_order.append("create")
+			return "chk_new_stale", None
+
+		mock_delete.side_effect = deactivate
+		mock_create.side_effect = create
+
+		resend = self.client.post(
+			f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json",
+		)
+
+		self.assertEqual(resend.status_code, 200, resend.data)
+		self.assertEqual(call_order, ["deactivate", "create"])
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_checkout_id, "chk_new_stale")
+		self.assertEqual(sub.additional_data["superseded_sumup_checkout_ids"], ["chk_old_stale"])
+
+		webhook = self.client.post(
+			"/backend/sumup/webhook/", {"checkout_id": "chk_old_stale"}, format="json",
+		)
+
+		self.assertEqual(webhook.data["status"], "paid")
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_transaction_id, "tx_old_checkout")
+		quota_tx = Transaction.objects.get(
+			subscription=sub, type=Transaction.TransactionType.SUBSCRIPTION,
+		)
+		self.assertEqual(quota_tx.amount, 20)
+		self.assertEqual(
+			Transaction.objects.filter(
+				subscription=sub, type=Transaction.TransactionType.CAUZIONE,
+			).count(),
+			1,
+		)
+
+	@patch("events.views.requests.delete")
+	@patch("events.views.create_sumup_checkout")
+	@patch("events.views.requests.get")
+	def test_does_not_replace_stale_checkout_when_deactivation_fails(
+		self, mock_get, mock_create, mock_delete,
+	):
+		self.authenticate(self.board_user)
+		cash = _create_account("Cash", user=self.board_user)
+		payer = self._create_valid_payer("stale-checkout-failure@uni.it")
+		sub = Subscription.objects.create(
+			profile=payer,
+			event=self.event,
+			list=self.form_list,
+			sumup_checkout_id="chk_old_stale",
+		)
+		Transaction.objects.create(
+			subscription=sub,
+			account=cash,
+			executor=self.board_user,
+			type=Transaction.TransactionType.CAUZIONE,
+			amount=10,
+			description="Cash deposit",
+		)
+		mock_get.return_value.status_code = 200
+		mock_get.return_value.json.return_value = {"status": "PENDING", "amount": 30.0}
+		mock_delete.return_value.status_code = 409
+
+		response = self.client.post(
+			f"/backend/subscription/{sub.pk}/send_payment_link/", {}, format="json",
+		)
+
+		self.assertEqual(response.status_code, 502)
+		self.assertEqual(response.data["code"], "sumup_deactivate_error")
+		mock_delete.assert_called_once()
+		mock_create.assert_not_called()
+		sub.refresh_from_db()
+		self.assertEqual(sub.sumup_checkout_id, "chk_old_stale")
 
 	@patch("events.views.create_sumup_checkout")
 	def test_rejects_already_paid_subscription_locally(self, mock_create):

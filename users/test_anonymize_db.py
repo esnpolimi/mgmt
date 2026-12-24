@@ -23,7 +23,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from content.models import ContentLink, ContentSection, WhatsAppConfig, WishlistSubmission
 from events.models import Event, EventList, EventOrganizer, Subscription, validate_field_data
 from profiles.models import Document, Profile
-from treasury.models import Account, ESNcard, ReimbursementRequest, Transaction
+from treasury.models import Account, ESNcard, ReimbursementRequest, SumUpRefund, Transaction
 from users.models import User
 
 
@@ -183,6 +183,17 @@ class AnonymizeDbCommandTests(TransactionTestCase):
             amount=Decimal("25.00"),
             description="Quota Anna Garcia - Gita a Torino (ID 1)",
             receipt_link="https://drive.google.com/file/d/real-receipt-1/view",
+            sumup_transaction_id="tx_live_secret_456",
+        )
+        self.sumup_refund = SumUpRefund.objects.create(
+            subscription=self.subscription,
+            sumup_transaction_id="tx_live_secret_456",
+            executor=self.esner_user,
+            account=self.account,
+            items=[{"key": "quota", "label": "Quota", "amount": "10.00"}],
+            amount=Decimal("10.00"),
+            status="completed",
+            notes="Rimborso per Anna Garcia, tel 333999888",
         )
         self.tx_esncard = Transaction.objects.create(
             type=Transaction.TransactionType.ESNCARD,
@@ -331,6 +342,7 @@ class AnonymizeDbCommandTests(TransactionTestCase):
         self.tx_quota.refresh_from_db()
         self.tx_esncard.refresh_from_db()
         self.tx_deposit.refresh_from_db()
+        self.sumup_refund.refresh_from_db()
         self.reimbursement.refresh_from_db()
         self.wishlist.refresh_from_db()
 
@@ -428,6 +440,11 @@ class AnonymizeDbCommandTests(TransactionTestCase):
         self.assertNotIn("Anna", self.tx_quota.description)
         self.assertNotIn("Garcia", self.tx_quota.description)
         self.assertEqual(self.tx_quota.receipt_link, "")
+        self.assertNotEqual(self.subscription.sumup_transaction_id, "tx_live_secret_456")
+        self.assertEqual(self.tx_quota.sumup_transaction_id, self.subscription.sumup_transaction_id)
+        self.assertEqual(self.sumup_refund.sumup_transaction_id, self.subscription.sumup_transaction_id)
+        self.assertNotIn("Anna", self.sumup_refund.notes)
+        self.assertNotIn("333999888", self.sumup_refund.notes)
         self.assertIn("smarrita", self.tx_esncard.description.lower())
         self.assertNotIn("Anna", self.tx_esncard.description)
         self.assertNotIn("IT60X", self.tx_deposit.description)

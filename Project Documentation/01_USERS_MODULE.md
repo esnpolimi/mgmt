@@ -83,7 +83,9 @@ Base path: /backend/
 4. The frontend uses the cookie for both refresh and logout and no longer
    stores the refresh token in browser storage. It rejects malformed or expired
    access tokens and validates the user claims needed by protected routes.
-   The server still verifies signatures and enforces permissions.
+   The `user.permissions` claim is a string list; groups without permissions do
+   not add null entries. The server still verifies signatures and enforces
+   permissions.
 
 ### 4.3 Password Reset Rules
 

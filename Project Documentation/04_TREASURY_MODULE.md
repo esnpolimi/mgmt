@@ -13,6 +13,9 @@ The treasury module manages application accounting and financial rules:
 - transaction export for operational reporting
 - daily Drive report generation (manual + scheduled)
 
+Failed account or transaction list requests display the API error in the standard
+popup while preserving the empty result state.
+
 ## 2. Domain Model
 
 ### 2.1 Settings

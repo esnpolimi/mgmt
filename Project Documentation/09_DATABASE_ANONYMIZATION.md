@@ -70,6 +70,7 @@ Additionally:
 ### 4.4 Treasury, Content, Sessions & Tokens
 
 - `Transaction.description` is regenerated from anonymized profile/subscription/event labels (preserving `"smarrita"`/`"Rinnovo"` keywords for ESNcard transactions used by `transactions_export`), and `Transaction.receipt_link` is cleared. Updates use `bulk_update` so `Account.balance` and closed-account states are untouched.
+- `Transaction.sumup_transaction_id` and `SumUpRefund.sumup_transaction_id` are anonymized consistently with the related `Subscription.sumup_transaction_id`. Non-empty `SumUpRefund.notes` are replaced with row-specific placeholders.
 - `ReimbursementRequest.description` is replaced with `Richiesta rimborso #<id>` and `receipt_link` is cleared.
 - `WhatsAppConfig.whatsapp_link` (when non-empty) is replaced with a dummy `https://chat.whatsapp.com/` URL.
 - `WishlistSubmission` `email`, `first_name`, `last_name`, `phone`, and `message` are anonymized.
