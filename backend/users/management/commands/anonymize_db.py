@@ -20,7 +20,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from content.models import WhatsAppConfig, WishlistSubmission
 from events.models import Event, Subscription
 from profiles.models import Document, Profile
-from treasury.models import ESNcard, ReimbursementRequest, Transaction
+from treasury.models import ESNcard, ReimbursementRequest, SumUpRefund, Transaction
 from users.models import User
 
 FIRST_NAMES = (
@@ -495,6 +495,7 @@ class Command(BaseCommand):
 
         # 7. Anonymize Subscription external PII, notes, SumUp IDs, and JSON form/additional data
         subscriptions = list(Subscription.objects.all().order_by("id"))
+        sumup_transaction_id_map: dict[str, str] = {}
         sub_label_by_id: dict[int, str] = {}
         sub_event_id_by_id: dict[int, int] = {}
 
@@ -526,7 +527,9 @@ class Command(BaseCommand):
             if sub.sumup_checkout_id:
                 sub.sumup_checkout_id = f"anon-chk-{sub.id}"
             if sub.sumup_transaction_id:
-                sub.sumup_transaction_id = f"anon-tx-{sub.id}"
+                sub.sumup_transaction_id = sumup_transaction_id_map.setdefault(
+                    sub.sumup_transaction_id, f"anon-tx-{sub.id}"
+                )
 
             field_defs = event_fields_map.get(sub.event_id, {})
             card_num = latest_card_by_pid.get(sub.profile_id) if sub.profile_id else sub.external_esncard_number
@@ -564,6 +567,10 @@ class Command(BaseCommand):
         txs = list(Transaction.objects.select_related("event_reference_manual").order_by("id"))
         for tx in txs:
             tx.receipt_link = ""
+            if tx.sumup_transaction_id:
+                tx.sumup_transaction_id = sumup_transaction_id_map.setdefault(
+                    tx.sumup_transaction_id, f"anon-tx-{tx.subscription_id or tx.id}"
+                )
             if tx.type == Transaction.TransactionType.ESNCARD:
                 desc_lower = (tx.description or "").lower()
                 if "smarrita" in desc_lower:
@@ -608,10 +615,27 @@ class Command(BaseCommand):
                     tx.description = f"Transazione #{tx.id} ({tx.get_type_display()})"
 
         if txs:
-            Transaction.objects.bulk_update(txs, ["description", "receipt_link"], batch_size=500)
+            Transaction.objects.bulk_update(
+                txs, ["description", "receipt_link", "sumup_transaction_id"], batch_size=500
+            )
         stats["transactions_anonymized"] = len(txs)
 
-        # 9. Anonymize ReimbursementRequest descriptions and receipt links
+        # 9. Anonymize SumUp refund notes and keep payment IDs aligned with other records
+        refunds = list(SumUpRefund.objects.all().order_by("id"))
+        for refund in refunds:
+            if refund.sumup_transaction_id:
+                refund.sumup_transaction_id = sumup_transaction_id_map.setdefault(
+                    refund.sumup_transaction_id, f"anon-tx-{refund.subscription_id}"
+                )
+            if refund.notes:
+                refund.notes = f"Note rimborso anonimizzate #{refund.id}"
+        if refunds:
+            SumUpRefund.objects.bulk_update(
+                refunds, ["sumup_transaction_id", "notes"], batch_size=500
+            )
+        stats["sumup_refunds_anonymized"] = len(refunds)
+
+        # 10. Anonymize ReimbursementRequest descriptions and receipt links
         reimbursements = list(ReimbursementRequest.objects.all().order_by("id"))
         for req in reimbursements:
             req.description = f"Richiesta rimborso #{req.id}"
@@ -620,7 +644,7 @@ class Command(BaseCommand):
             ReimbursementRequest.objects.bulk_update(reimbursements, ["description", "receipt_link"], batch_size=500)
         stats["reimbursements_anonymized"] = len(reimbursements)
 
-        # 10. Anonymize WhatsAppConfig and WishlistSubmission
+        # 11. Anonymize WhatsAppConfig and WishlistSubmission
         wa_configs = list(WhatsAppConfig.objects.exclude(whatsapp_link=""))
         for cfg in wa_configs:
             cfg.whatsapp_link = "https://chat.whatsapp.com/TESTCONFIG0001"

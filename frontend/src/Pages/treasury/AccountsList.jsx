@@ -35,7 +35,7 @@ export default function AccountsList() {
         void fetchCustom("GET", '/accounts/', {
             onSuccess: (data) => setData(data),
             onError: (responseOrError) => {
-                void defaultErrorHandler();
+                void defaultErrorHandler(responseOrError, setPopup);
                 setData([]);
             },
             onFinally: () => setLoading(false)

@@ -103,8 +103,7 @@ export default function Event() {
                 setData(data);
             },
             onError: (responseOrError) => {
-                void defaultErrorHandler();
-                navigate('/events/');
+                void defaultErrorHandler(responseOrError, setPopup);
             },
             onFinally: () => setLoading(false)
         });

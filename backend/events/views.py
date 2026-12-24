@@ -1882,6 +1882,7 @@ def printable_liberatorie(request, event_id):
         return Response({'error': "L'evento non esiste"}, status=404)
 # --- SumUp helpers ---
 _SUMUP_TOKEN_CACHE = {"token": None, "expires_at": 0}
+SUPERSEDED_SUMUP_CHECKOUT_IDS_KEY = "superseded_sumup_checkout_ids"
 
 
 def get_sumup_api_base_url():
@@ -2189,18 +2190,25 @@ def _inspect_sumup_checkout(checkout_id, expected_amount=None):
 
 
 def _deactivate_sumup_checkout(checkout_id):
-    """Best-effort deactivation of a superseded pending SumUp checkout."""
+    """Deactivate a superseded SumUp checkout, returning whether SumUp confirmed it."""
     if not checkout_id:
-        return
+        return False
     try:
         access_token = get_sumup_access_token()
-        requests.delete(
+        response = requests.delete(
             f"{get_sumup_api_base_url()}/v0.1/checkouts/{checkout_id}",
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=10,
         )
-    except Exception as e:
-        logger.debug(f"[SUMUP] Deactivate checkout {checkout_id} ignored error: {e}")
+    except Exception:
+        logger.exception(f"[SUMUP] Failed to deactivate checkout {checkout_id}")
+        return False
+    if not 200 <= response.status_code < 300:
+        logger.warning(
+            f"[SUMUP] Deactivate checkout {checkout_id} returned status={response.status_code}"
+        )
+        return False
+    return True
 
 
 # --- End SumUp helpers ---
@@ -2759,17 +2767,21 @@ def sumup_webhook(request):
 
     sub = Subscription.objects.filter(sumup_checkout_id=checkout_id).first()
     if not sub:
+        for subscription_id, additional_data in Subscription.objects.values_list(
+            "id", "additional_data"
+        ).iterator(chunk_size=500):
+            superseded_ids = (
+                additional_data.get(SUPERSEDED_SUMUP_CHECKOUT_IDS_KEY, [])
+                if isinstance(additional_data, dict) else []
+            )
+            if isinstance(superseded_ids, list) and checkout_id in superseded_ids:
+                sub = Subscription.objects.filter(pk=subscription_id).first()
+                break
+    if not sub:
         return Response({"status": "ignored", "reason": "unknown_subscription"}, status=200)
 
-    # If already has payment transactions assume processed
-    already_paid = Transaction.objects.filter(
-        subscription=sub,
-        type__in=[
-            Transaction.TransactionType.SUBSCRIPTION,
-            Transaction.TransactionType.CAUZIONE,
-            Transaction.TransactionType.SERVICE
-        ]
-    ).exists()
+    current_checkout = sub.sumup_checkout_id == checkout_id
+    already_paid = _subscription_payment_already_registered(sub)
 
     try:
         access_token = get_sumup_access_token()
@@ -2787,20 +2799,22 @@ def sumup_webhook(request):
         success = remote_status == "PAID" or any((t.get("status") or "").upper() == "SUCCESSFUL" for t in txs)
         failed = remote_status in ("FAILED", "CANCELED", "EXPIRED")
 
-        if success and not already_paid:
+        if success:
             # capture transaction id (first successful)
             successful_tx = next((t for t in txs if (t.get("status") or "").upper() == "SUCCESSFUL"), None)
             if successful_tx and not sub.sumup_transaction_id:
                 sub.sumup_transaction_id = successful_tx.get("id")
                 sub.save(update_fields=["sumup_transaction_id"])
-            _ensure_sumup_transactions(sub)
+            if not already_paid:
+                _ensure_sumup_transactions(sub)
             return Response({"status": "paid"}, status=200)
         if failed:
-            ad = sub.additional_data or {}
-            if not ad.get("payment_failed"):
-                ad["payment_failed"] = True
-                sub.additional_data = ad
-                sub.save(update_fields=["additional_data"])
+            if current_checkout:
+                ad = sub.additional_data or {}
+                if not ad.get("payment_failed"):
+                    ad["payment_failed"] = True
+                    sub.additional_data = ad
+                    sub.save(update_fields=["additional_data"])
             return Response({"status": "failed", "remote_status": remote_status}, status=200)
         return Response({"status": "pending", "remote_status": remote_status}, status=200)
     except Exception:
@@ -2868,20 +2882,35 @@ def _ensure_active_checkout_for_resend(sub, amount_due, force_new=False):
             need_new_checkout = True
         elif force_new:
             need_new_checkout = True
+        if need_new_checkout and remote_state in ('PENDING', 'STALE'):
             deactivate_old_id = sub.sumup_checkout_id
 
-    if not need_new_checkout:
-        return True, sub, False, None, 200
+    if not need_new_checkout and sub.sumup_checkout_id:
+        with transaction.atomic():
+            locked_sub = (
+                Subscription.objects
+                .select_related('event', 'list', 'profile')
+                .select_for_update()
+                .get(pk=sub.pk)
+            )
+            if _subscription_payment_already_registered(locked_sub) or locked_sub.sumup_transaction_id is not None:
+                return False, None, False, {
+                    'error': "L'iscrizione risulta già pagata.",
+                    'code': 'already_paid',
+                    'already_paid': True,
+                }, 400
+            locked_amount_due = _subscription_unpaid_total(locked_sub)
+            if locked_amount_due == amount_due:
+                return True, locked_sub, False, None, 200
+            sub = locked_sub
+            amount_due = locked_amount_due
+            need_new_checkout = True
+            deactivate_old_id = locked_sub.sumup_checkout_id
 
-    if deactivate_old_id:
-        _deactivate_sumup_checkout(deactivate_old_id)
-    try:
-        new_checkout_id, _ = create_sumup_checkout(sub, amount_due, currency="EUR")
-    except Exception as e:
-        logger.exception(f"Failed creating new SumUp checkout for subscription {sub.pk}: {e}")
+    if deactivate_old_id and not _deactivate_sumup_checkout(deactivate_old_id):
         return False, None, False, {
-            'error': "Errore durante la creazione del nuovo link di pagamento SumUp.",
-            'code': 'sumup_create_error',
+            'error': "Impossibile disattivare il link SumUp precedente. Nessun nuovo link è stato creato.",
+            'code': 'sumup_deactivate_error',
         }, 502
 
     with transaction.atomic():
@@ -2891,14 +2920,43 @@ def _ensure_active_checkout_for_resend(sub, amount_due, force_new=False):
             .select_for_update()
             .get(pk=sub.pk)
         )
+        if locked_sub.sumup_checkout_id != sub.sumup_checkout_id:
+            return False, None, False, {
+                'error': "Il link di pagamento è cambiato durante l'operazione. Riprova.",
+                'code': 'checkout_changed',
+            }, 409
         if _subscription_payment_already_registered(locked_sub) or locked_sub.sumup_transaction_id is not None:
             return False, None, False, {
                 'error': "L'iscrizione risulta già pagata.",
                 'code': 'already_paid',
                 'already_paid': True,
             }, 400
+        locked_amount_due = _subscription_unpaid_total(locked_sub)
+        if locked_amount_due <= 0:
+            return False, None, False, {
+                'error': "Nessun importo da pagare per questa iscrizione.",
+                'code': 'no_amount_due',
+            }, 400
+        # Hold the subscription lock while creating so payment edits cannot stale the checkout amount.
+        try:
+            new_checkout_id, _ = create_sumup_checkout(
+                locked_sub, locked_amount_due, currency="EUR"
+            )
+        except Exception as e:
+            logger.exception(f"Failed creating new SumUp checkout for subscription {locked_sub.pk}: {e}")
+            return False, None, False, {
+                'error': "Errore durante la creazione del nuovo link di pagamento SumUp.",
+                'code': 'sumup_create_error',
+            }, 502
         locked_sub.sumup_checkout_id = new_checkout_id
         locked_ad = dict(locked_sub.additional_data or {})
+        if sub.sumup_checkout_id:
+            superseded_ids = locked_ad.get(SUPERSEDED_SUMUP_CHECKOUT_IDS_KEY, [])
+            if not isinstance(superseded_ids, list):
+                superseded_ids = []
+            if sub.sumup_checkout_id not in superseded_ids:
+                superseded_ids.append(sub.sumup_checkout_id)
+            locked_ad[SUPERSEDED_SUMUP_CHECKOUT_IDS_KEY] = superseded_ids
         locked_ad.pop('payment_failed', None)
         locked_sub.additional_data = locked_ad
         locked_sub.save(update_fields=['sumup_checkout_id', 'additional_data'])

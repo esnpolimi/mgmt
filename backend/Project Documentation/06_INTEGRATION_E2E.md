@@ -75,6 +75,7 @@ Test oracles:
 
 - idempotency on duplicate webhooks
 - no double accounting
+- a cash-paid quota does not prevent the webhook from recording the remaining SumUp deposit
 - form submit remains accepted even when payment is blocked by full Main+Waiting capacity
 - `paid_at` unchanged after the payment account is changed
 - WhatsApp link never returned without a valid token or to non-eligible subscriptions

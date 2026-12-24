@@ -94,7 +94,7 @@ export default function TransactionsList() {
                 setTransactions(data.results || []);
             },
             onError: (responseOrError) => {
-                void defaultErrorHandler();
+                void defaultErrorHandler(responseOrError, setPopup);
                 setTransactions([]);
                 setRowCount(0);
             },

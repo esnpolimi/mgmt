@@ -15,7 +15,8 @@ Responsibilities:
 - organizer utilities (move, waivers, shared lists)
 
 If an event cannot be loaded, the event page displays the request error and a
-link back to the event list instead of rendering missing event data.
+link back to the event list instead of rendering missing event data. A failed
+event refresh displays the request error and keeps the current event page open.
 
 ## 2. Domain Model
 
@@ -178,6 +179,14 @@ Transaction sync goes through `_upsert_transaction` in `backend/events/views.py`
 5. webhook asynchronous server-to-server confirmation
 6. idempotent transaction creation
 7. subscription state alignment
+
+When a pending or stale checkout is replaced, SumUp must confirm its deactivation
+before a new checkout is created. Replaced checkout IDs are retained in
+`additional_data['superseded_sumup_checkout_ids']` so late webhooks can still be
+matched to the subscription. A failed deactivation leaves the current checkout in
+place and prevents creating a replacement. Checkout creation recalculates the
+unpaid amount while holding the subscription lock, serializing it with payment
+edits.
 
 ### 5.4 ESNcard Gate for Online Payment
 
